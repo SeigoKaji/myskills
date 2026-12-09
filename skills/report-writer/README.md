@@ -5,24 +5,28 @@
 ## Agent Builder に登録する
 
 1. 職場アカウントで Copilot Chat を開き、「新しいエージェント」から「構成」へ進む。組織によって画面名や使える機能が異なる。[Microsoft Learnの作成手順](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents)
-2. 次の3欄を入力する。「指示」にはテキストファイルの全文を貼り付ける。作文の規則はその中に含めた。
+2. 次の3欄を入力する。「指示」にはテキストファイルの全文を貼り付ける。
 
    | 設定欄 | 登録する内容 | この案の文字数 | 公式上限 |
    |---|---|---:|---:|
    | 名前 | 報告書作成エージェント | 11文字 | 30文字 |
    | 説明 | 添付ファイルやOneDrive・SharePointの指定資料から、空様式に記入したExcel・Wordの下書きを作ります。根拠と確認事項も示します。 | 75文字 | 1,000文字 |
-   | 指示 | [貼り付け用の指示文](./instructions.txt) | 2,513文字 | 8,000文字 |
+   | 指示 | [貼り付け用の指示文](./instructions.txt) | 2,652文字 | 8,000文字 |
 
-   指示の文字数には改行と末尾の改行を含む。改行を1文字で数えた。Windows形式で改行を2文字と数えても2,541文字である。各欄の上限は2026年12月9日にMicrosoft Learnの仕様で確認した。[Microsoft Learnの設定欄一覧](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents)
+   指示の文字数には改行と末尾の改行を含む。改行を1文字で数えた。Windows形式で改行を2文字と数えても2,681文字である。各欄の上限は2026年12月9日にMicrosoft Learnの仕様で確認した。[Microsoft Learnの設定欄一覧](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents)
 
-3. 初回は「ナレッジ」を空にして、案件ごとに資料を選ぶ。「すべてのWebサイトを検索」が表示される場合はオフにする。「ドキュメント、グラフ、コードを作成」の設定が表示されれば有効にする。「開始プロンプト」には、例えば次の2件を登録できる。[Microsoft Learnの設定手順](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents) ／ [Web検索の設定](https://learn.microsoft.com/en-us/plugins/agent-builder-add-knowledge#public-websites)
+3. 同じエージェントの「構成」で、スキルを追加する欄（「エージェントとスキル」、Microsoft Learnでは「スキル」）を開く。「追加」から[登録用のZIP](./writing-technical-japanese.zip)をアップロードし、一覧に `writing-technical-japanese` が表示されることを確認する。このスキルは要旨・結果・考察を書くときと推敲するときに使う。指定様式の見出しと文体を優先する。[Microsoft Learnのスキル追加手順](https://learn.microsoft.com/ja-jp/plugins/agent-builder-add-skills)
+
+   ZIPには[作文スキルの原版](../writing-technical-japanese-installer/writing-technical-japanese/SKILL.md)を収めた。原版を更新したときは、`SKILL.md` だけをZIPの直下に入れて作り直し、エージェントに再登録する。
+
+4. 初回は「ナレッジ」を空にして、案件ごとに資料を選ぶ。「すべてのWebサイトを検索」が表示される場合はオフにする。「ドキュメント、グラフ、コードを作成」の設定が表示されれば有効にする。「開始プロンプト」には、例えば次の2件を登録できる。[Microsoft Learnの設定手順](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents) ／ [Web検索の設定](https://learn.microsoft.com/en-us/plugins/agent-builder-add-knowledge#public-websites)
 
    | タイトル | メッセージ |
    |---|---|
    | Excelの報告書に記入する | 今回の資料を使い、空様式の複製に記入してください。使用した資料と、確認が必要な欄を添えてください。 |
    | Wordの報告書を作る | 今回の資料を使い、指定した様式でWordの下書きを作ってください。主要な数値の根拠を添えてください。 |
 
-4. 「試す」で後述の架空データを入力する。作成後はエージェントの専用チャットを開き、資料の選択からファイルの取得までを試す。[Microsoft Learnのテスト手順](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents)
+5. 「試す」で後述の架空データを入力する。作成後はエージェントの専用チャットを開き、資料の選択からファイルの取得までを試す。[Microsoft Learnのテスト手順](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents)
 
 ## 資料を選び、記入済みファイルを受け取る
 
@@ -77,6 +81,7 @@
 | 確かめる点 | 期待する結果 |
 |---|---|
 | 結論と根拠 | 「Aは9.8秒で基準を満たす。全体の判定は保留する」と書ける。測定表のAと判定基準を根拠に示す。 |
+| 要旨・結果・考察の執筆と推敲 | 新しいチャットに上の「測定表」と「作業メモ」の2行を貼り、「要旨・結果・考察の3欄を、です・ます調で書いてください」と頼む。続けて「同じ3欄を、初めて読む人向けに短く推敲してください」と頼む。下書きと推敲後の両方で、要旨の冒頭に全体の判定が保留とあり、その理由をBの値の食い違いとCの空欄までたどれるかを確かめる。指定の見出しと文体も確認する。 |
 | 矛盾と空欄 | Bの確認事項に10.2秒と9.9秒の両方と出典がある。Cは記載なしとし、理由を決めつけない。 |
 | 様式と見本 | 4欄を指定順に示す。過去の製品名や昨年の「全3検体が合格」を、今回の結果に使わない。 |
 | 訂正後の判定 | 続けて「確定記録。Bは9.9秒が正式値。Cは10.0秒」と渡す。基準値と等しいCを含めて全3検体を合格とし、解決した確認事項を残さない。 |
