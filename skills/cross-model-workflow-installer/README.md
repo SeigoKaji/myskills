@@ -8,23 +8,50 @@ Codex と Claude Code に共通の作業分担ルールを入れる。新規案�
 
 `cross-model-workflow/` が両ツールで使う共通のスキルである。`short.md` は各ツールの個人用指示ファイルに入れる常時指示である。`install.py` は Python 3.8 以降の標準ライブラリだけを使う。
 
-## 変更予定を確認して反映する
+## 既存の共有チェックアウトから更新する
 
-以下のコマンドは、このリポジトリのルートで実行する。引数なしで実行すると、変更予定を表示するドライランになる。`CREATE` は新規作成、`UPDATE` は更新、`UNCHANGED` は変更不要を示す。
+公開済みの変更を取り込むときは、次の例と同じパスへ `cd` する。`git status --short --branch` で `main` にいることと、作業ツリーに変更がないことを確認してから、`git pull --ff-only` を実行する。Windows と WSL が同じチェックアウトを使う場合、ここまでの作業は片方の端末で 1 回行えばよい。作業ツリーの変更を試すときは `git pull` を省き、次の `cd` にその作業ツリーのルートを指定する。
+
+以下のコマンドは、Codex または Claude Code の CLI が動く環境で実行する。Windows と WSL の両方で CLI を使う場合は、それぞれで実行する。初回インストールも同じ手順で進める。パスは実際の配置に合わせる。
+
+コマンドは 1 行ずつ順に実行する。最初のプレビューで対象パスを確認してから、`--apply` で設定を反映する。`CREATE` は新規作成、`UPDATE` は更新、`UNCHANGED` は変更不要を示す。最後のプレビューで対象がすべて `UNCHANGED` になることを確かめる。
 
 **Windows（PowerShell）**
 
 ```powershell
+cd 'C:\work\98_mytools\myskills'
+python .\skills\cross-model-workflow-installer\install.py
+python .\skills\cross-model-workflow-installer\install.py --apply
 python .\skills\cross-model-workflow-installer\install.py
 ```
 
 **WSL**
 
 ```bash
+cd /mnt/c/work/98_mytools/myskills
+python3 ./skills/cross-model-workflow-installer/install.py
+python3 ./skills/cross-model-workflow-installer/install.py --apply
 python3 ./skills/cross-model-workflow-installer/install.py
 ```
 
-普段の設定から切り離して試すには、`--home PATH` で空の作業用ディレクトリを指定する。この指定がある実行では、`CODEX_HOME` と `CLAUDE_CONFIG_DIR` を参照せず、配置先を `PATH` の下に置く。
+設定を反映した後は、利用している Codex と Claude Code のそれぞれで新規セッションを開く。
+
+## インストーラーの配置先を確認する
+
+通常の配置先は次のとおりである。`~` はインストーラーを実行する環境のホームを示す。
+
+| 対象 | スキルの配置先 | 常時指示の追記先 |
+|---|---|---|
+| Codex | `~/.agents/skills/cross-model-workflow/` | `$CODEX_HOME/AGENTS.md`。`CODEX_HOME` の既定値は `~/.codex`。同じ場所の `AGENTS.override.md` に指示があれば、そちらを使う。空白・改行だけの場合は `AGENTS.md` を使う。 |
+| Claude Code | `$CLAUDE_CONFIG_DIR/skills/cross-model-workflow/` | `$CLAUDE_CONFIG_DIR/CLAUDE.md`。`CLAUDE_CONFIG_DIR` の既定値は `~/.claude`。 |
+
+配置先に別の同名スキルがある場合や、既存の個人用指示ファイルを UTF-8 として読めない場合は、インストーラーが処理を中止する。個人用指示ファイルでは、`<!-- cross-model-workflow:begin -->` から `<!-- cross-model-workflow:end -->` までがインストーラーの管理範囲である。初回は範囲を追記し、更新時はその範囲を置き換える。
+
+配置先にシンボリックリンクや Windows のジャンクションがあり、ドライランが止まった場合は、表示されたパスが指す実体を確認する。手動で管理しているリンクなら、その管理元に同じ変更を取り込む。
+
+### 普段の設定から切り離して試す
+
+リポジトリのルートで `--home PATH` に空の作業用ディレクトリを指定する。この指定がある実行では、`CODEX_HOME` と `CLAUDE_CONFIG_DIR` を参照せず、配置先を `PATH` の下に置く。
 
 **Windows（PowerShell）**
 
@@ -40,31 +67,6 @@ test_home=$(mktemp -d)
 python3 ./skills/cross-model-workflow-installer/install.py --home "$test_home" --apply
 ```
 
-通常の配置先は次のとおりである。`~` はインストーラーを実行する環境のホームを示す。
-
-| 対象 | スキルの配置先 | 常時指示の追記先 |
-|---|---|---|
-| Codex | `~/.agents/skills/cross-model-workflow/` | `$CODEX_HOME/AGENTS.md`。`CODEX_HOME` の既定値は `~/.codex`。同じ場所の `AGENTS.override.md` に指示があれば、そちらを使う。空白・改行だけの場合は `AGENTS.md` を使う。 |
-| Claude Code | `$CLAUDE_CONFIG_DIR/skills/cross-model-workflow/` | `$CLAUDE_CONFIG_DIR/CLAUDE.md`。`CLAUDE_CONFIG_DIR` の既定値は `~/.claude`。 |
-
-ドライランで対象パスを確認したら、`--home` を付けずに `--apply` で普段の環境に反映する。配置先に別の同名スキルがある場合や、既存の個人用指示ファイルを UTF-8 として読めない場合は処理を中止する。個人用指示ファイルでは、`<!-- cross-model-workflow:begin -->` から `<!-- cross-model-workflow:end -->` までがインストーラーの管理範囲である。初回は範囲を追記し、更新時はその範囲を置き換える。
-
-配置先にシンボリックリンクや Windows のジャンクションがあり、ドライランが止まった場合は、表示されたパスが指す実体を確認する。手動で管理しているリンクなら、その管理元に同じ変更を取り込む。
-
-**Windows（PowerShell）**
-
-```powershell
-python .\skills\cross-model-workflow-installer\install.py --apply
-```
-
-**WSL**
-
-```bash
-python3 ./skills/cross-model-workflow-installer/install.py --apply
-```
-
-引数なしでもう一度実行し、対象が `UNCHANGED` になることを確かめる。次に使うツールで新しいセッションを開き、`cross-model-workflow` がスキル一覧に出ることと、個人用指示ファイルに追記された範囲があることを確かめる。モデル名、推論量、起動手段は [モデルとランチャーの表](cross-model-workflow/references/profiles.md) を参照する。
-
 ## 既存の Astra–Sol 指示との関係
 
 既存の `Astra–Sol orchestration` 管理ブロックは、分担する作業の親を Astra としている。導入後は、Astra が依頼を直接受け、親として Sol への委譲を選んだときにそのブロックを適用する。この適用範囲は `short.md` から追記する。
@@ -75,8 +77,10 @@ python3 ./skills/cross-model-workflow-installer/install.py --apply
 
 ## 利用例
 
-- **Astra が Opus に UI 実装を任せる。** Codex で Astra に「設定画面の UI を実装して。編集範囲を渡した上で Opus に任せ、差分と画面表示を確認して」と依頼する。Astra が親として結果を確認する。
-- **Opus が Sol に実装を任せる。** Claude Code で Opus に「入力エラーの表示を修正して。Sol に実装と動作確認を任せて」と依頼する。Opus が親として差分と確認結果を受け取る。
+Codex の Astra と Claude Code の Opus のどちらでも、普段どおりに成果を頼めばよい。担当を指定すると、その指定を優先する。モデルと推論量の組み合わせ、起動方法は[モデルと実行環境の設定](cross-model-workflow/references/profiles.md)を参照する。
+
+- **Claude Code の Opus から通常の実装を頼む。** 「CSV 出力の日時を既存のタイムゾーン設定にそろえて。各出力経路で確認して」と依頼する。Opus が親を務め、実装は GPT-6.2 Sol / `xhigh` の子セッションに任せる。Codex の Astra から同じ依頼を始めた場合も、親が Sol に実装を任せる。
+- **Codex の Astra から画面状態の実装を頼む。** 「設定の保存に失敗しても入力を残し、そのまま再試行できるようにして」と依頼する。Astra が親を務め、画面状態が主な難所なので Opus 系列の子セッションに実装を任せる。同じ依頼を Claude Code の Opus に出した場合は、親が自分で実装するか、同系列の子セッションに任せる。
 - **個人の作業をローカル Git で完結させる。** 「個人用 `workspace` の変更を作業ブランチで実装し、別モデルに差分を確認させて」と依頼する。共有の `documents` を GitLab から取得している場合も、`workspace` は同じ親ディレクトリに独立した Git リポジトリとして置ける。GitHub や GitLab は、共有やレビューのためにリモートが必要な作業で使う。
 
 ```text
@@ -87,6 +91,13 @@ python3 ./skills/cross-model-workflow-installer/install.py --apply
 ```
 
 Git の worktree は、同じリポジトリに属する別の作業ディレクトリである。作業先を `workspace` と同じ階層に置くなら、`workspace` のルートから `git worktree add -b task/example ../workspace-task HEAD` を実行する。起点は現在のコミットなので、先にブランチと `git status --short` を確認する。未使用のディレクトリとブランチ名を選ぶ。親ディレクトリも Git 管理下にある場合は、worktree を置く前に親リポジトリでの追跡状態を確認する。作業後は、人がレビューの結果を確認し、レビュー済みのコミットを元のローカルブランチにマージする。
+
+## 設定の反映と実装の委譲を確かめる
+
+1. 新規セッションのスキル一覧で `cross-model-workflow` を探す。ドライランに出た個人用指示ファイルを開き、管理範囲の内容を `short.md` と照合する。ここまでで設定の反映を確認できる。
+2. 検証用のリポジトリで、モデルやスキルの名前を出さずに設計を頼む。たとえば「CSV 出力の日時を既存のタイムゾーン設定にそろえる案を設計して。各出力経路とテストを調べて。今回は設計まで」と依頼する。設計を受け取ったら、対象のコードに差分がないことを確かめる。
+3. 同じ親に「その方針で実装して。各出力経路で確認して」と頼む。親に子のセッション ID（Paseo ではエージェント ID）を示してもらい、実際のモデル `gpt-6.2-sol` と推論量 `xhigh` を起動記録で確かめる。子の報告にある変更ファイルを差分と照合し、テスト結果を確認する。
+   直前に親が「この方針で実装してよいですか」と聞いた場合は、「はい、お願いします」でも実装を依頼できる。
 
 ## 手動で撤去する
 
