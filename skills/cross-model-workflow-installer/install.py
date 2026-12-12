@@ -1,273 +1,188 @@
 #!/usr/bin/env python3
-"""Install the cross-model-workflow skill and user instructions."""
+"""Codex と Claude Code の cross-model-workflow を管理します。"""
 
 import argparse
-import codecs
-import os
-import stat
-import tempfile
-from dataclasses import dataclass
+import sys
 from pathlib import Path
-from typing import Optional
+
+# The Windows launcher uses isolated mode. Load only the bundled helpers.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import storage
+import workflow
 
 
-HERE = Path(__file__).resolve().parent
-SKILL_NAME = "cross-model-workflow"
-OWNER = b"<!-- cross-model-workflow:managed-skill -->"
-BEGIN_TAG = b"cross-model-workflow:begin"
-END_TAG = b"cross-model-workflow:end"
-BEGIN = b"<!-- " + BEGIN_TAG + b" -->"
-END = b"<!-- " + END_TAG + b" -->"
+ACTIONS = {"install": "インストール・更新", "uninstall": "アンインストール", "restore": "復元"}
+ERRORS = (OSError, RuntimeError, ValueError)
 
 
-@dataclass(frozen=True)
-class FileState:
-    data: Optional[bytes] = None
-    mode: Optional[int] = None
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--home", type=Path, help="テスト用のホームだけを使います。")
+    parser.add_argument("--menu", action="store_true", help="対話メニューを開きます。")
+    parser.add_argument("--action", choices=[*ACTIONS, "status"],
+                        help="操作を指定します。status は導入状態と変更予定を表示します。")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true", help="変更を反映します。")
+    mode.add_argument("--dry-run", action="store_true", help="変更予定だけを表示します。")
+    parser.add_argument("--backup-id", help="復元するバックアップの ID を指定します。")
+    parser.add_argument("--replace-modified", action="store_true",
+                        help="手動で変更した管理対象の上書き・削除や、古い配布版への変更を許可します。")
+    args = parser.parse_args()
+    explicit = (args.action or args.apply or args.dry_run
+                or args.backup_id is not None or args.replace_modified)
+    if args.menu and explicit:
+        parser.error("--menu と併用できるのは --home だけです。")
+    if args.action == "status" and args.apply:
+        parser.error("status では --apply を指定できません。")
+    if args.action in ("status", "restore") and args.replace_modified:
+        parser.error("--replace-modified は install と uninstall だけで使えます。")
+    if args.backup_id is not None and (args.action != "restore" or not args.backup_id):
+        parser.error("--backup-id には --action restore と空でない ID が必要です。")
+    if args.action == "restore" and args.apply and not args.backup_id:
+        parser.error("復元を実行するには --backup-id が必要です。")
+    if not explicit and sys.stdin.isatty() and sys.stdout.isatty():
+        args.menu = True
+    return args
 
 
-@dataclass(frozen=True)
-class Change:
-    path: Path
-    before: FileState
-    after: bytes
-
-    @property
-    def action(self):
-        if self.before.data is None:
-            return "CREATE"
-        if self.before.data == self.after:
-            return "UNCHANGED"
-        return "UPDATE"
+def show_status(plan):
+    print(f"\nCross Model Workflow 管理ツール  配布版 {workflow.VERSION}")
+    for client, state in plan.status.items():
+        print(f"  {client:12}  {state}")
 
 
-def plain_stat(path):
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
+def show_changes(changes, action, home):
+    if home and changes:
+        print(f"以下の ~ は {home} を示します。")
+    for change in changes:
+        path = change.path
+        if home and home in path.parents:
+            path = Path("~") / path.relative_to(home)
+        print(f"{change.action:9}  {path}")
+    if action == "install" and any(c.action == "UPDATE" for c in changes):
+        print("既存の指示ファイルに初めて追記する場合も UPDATE と表示します。")
+
+
+def confirm(question):
+    return input(f"{question} [y/N] ").strip().lower() == "y"
+
+
+def select_backup(layout, interactive):
+    ids = storage.backups(layout)
+    if not ids:
+        print("バックアップはありません。")
         return None
-    junction = getattr(info, "st_reparse_tag", None) == getattr(
-        stat, "IO_REPARSE_TAG_MOUNT_POINT", -1
-    )
-    if stat.S_ISLNK(info.st_mode) or junction:
-        raise ValueError(f"Installation target uses a symbolic link or junction: {path}")
-    return info
+    print("バックアップ一覧（現地時刻、新しい順）")
+    for number, backup_id in enumerate(ids, 1):
+        try:
+            local_time, action = storage.backup_info(layout, backup_id)
+            details = f"{local_time}  {ACTIONS[action]}前"
+        except ERRORS:
+            details = "記録を読み取れません"
+        print(f"  {number}. {details}  {backup_id}")
+    if not interactive:
+        print("--action restore --backup-id ID で復元予定を確認できます。")
+        return None
+    choice = input("復元する番号を選んでください（0 で戻る） > ").strip()
+    if choice and choice != "0":
+        if not choice.isdecimal() or not 1 <= int(choice) <= len(ids):
+            print("一覧にある番号を選んでください。")
+            return None
+        return ids[int(choice) - 1]
 
 
-def read_file(path):
-    for parent in reversed(path.parents):
-        info = plain_stat(parent)
-        if info is None:
-            return FileState()
-        if not stat.S_ISDIR(info.st_mode):
-            raise ValueError(f"Expected a directory: {parent}")
-    info = plain_stat(path)
-    if info is None:
-        return FileState()
-    if not stat.S_ISREG(info.st_mode):
-        raise ValueError(f"Expected a regular file: {path}")
-    return FileState(path.read_bytes(), stat.S_IMODE(info.st_mode))
-
-
-def require_utf8(path, data):
-    try:
-        data.decode("utf-8")
-    except UnicodeDecodeError as error:
-        raise ValueError(f"Expected UTF-8 Markdown: {path}") from error
-
-
-def managed_instructions(path, original, short_lines):
-    require_utf8(path, original)
-    bom = codecs.BOM_UTF8 if original.startswith(codecs.BOM_UTF8) else b""
-    body = original[len(bom):]
-    lines = body.splitlines(keepends=True)
-    markers = [
-        (index, line.rstrip(b"\r\n"))
-        for index, line in enumerate(lines)
-        if BEGIN_TAG in line or END_TAG in line
-    ]
-
-    def line_ending(line):
-        return line[len(line.rstrip(b"\r\n")):]
-
-    if markers:
-        if [line for _, line in markers] != [BEGIN, END]:
-            raise ValueError(f"Malformed or duplicate {SKILL_NAME} markers: {path}")
-        (first, _), (last, _) = markers
-        newline = line_ending(lines[first])
-        block = newline.join([BEGIN, *short_lines, END])
-        prefix = b"".join(lines[:first])
-        suffix = b"".join(lines[last + 1:])
-        return bom + prefix + block + line_ending(lines[last]) + suffix
-
-    newline = line_ending(lines[0]) if lines else b""
-    newline = newline or b"\n"
-    separator = b""
-    if lines:
-        if not line_ending(lines[-1]):
-            separator += newline
-        if lines[-1].strip():
-            separator += newline
-    block = newline.join([BEGIN, *short_lines, END, b""])
-    return original + separator + block
-
-
-def config_dir(home, default, variable, isolated):
-    value = None if isolated else os.environ.get(variable)
-    return Path(value).expanduser().resolve() if value else home / default
-
-
-def skill_changes(directory, payload):
-    skill_path = directory / "SKILL.md"
-    skill = read_file(skill_path)
-    if (
-        skill.data is not None
-        and skill.data != payload[Path("SKILL.md")]
-        and OWNER not in skill.data.splitlines()
-    ):
-        raise ValueError(f"A different skill already occupies {skill_path}")
-    for relative, contents in payload.items():
-        path = directory / relative
-        before = skill if path == skill_path else read_file(path)
-        if skill.data is None and before.data not in (None, contents):
-            raise ValueError(f"An existing file conflicts with the skill: {path}")
-        yield Change(path, before, contents)
-
-
-def install_plan(home, isolated):
-    source = HERE / SKILL_NAME
-    skill = (source / "SKILL.md").read_bytes()
-    if OWNER not in skill.splitlines():
-        raise ValueError(f"Missing installer ownership marker: {source / 'SKILL.md'}")
-    references = sorted((source / "references").glob("*.md"))
-    if not references:
-        raise ValueError(f"Missing skill references: {source / 'references'}")
-    payload = {Path("SKILL.md"): skill}
-    for path in references:
-        payload[path.relative_to(source)] = path.read_bytes()
-
-    short_path = HERE / "short.md"
-    short = short_path.read_bytes()
-    require_utf8(short_path, short)
-    if short.startswith(codecs.BOM_UTF8):
-        short = short[len(codecs.BOM_UTF8):]
-    if not short.strip() or BEGIN_TAG in short or END_TAG in short:
-        raise ValueError(f"Invalid instruction block source: {short_path}")
-    short_lines = short.rstrip(b"\r\n").splitlines()
-
-    codex = config_dir(home, ".codex", "CODEX_HOME", isolated)
-    claude = config_dir(home, ".claude", "CLAUDE_CONFIG_DIR", isolated)
-    directories = dict.fromkeys([home / ".agents" / "skills", claude / "skills"])
-    changes = {}
-    for directory in directories:
-        for change in skill_changes(directory / SKILL_NAME, payload):
-            changes[change.path] = change
-
-    codex_path = codex / "AGENTS.override.md"
-    codex_state = read_file(codex_path)
-    # Match Codex's UTF-8 decoding and Rust's Unicode whitespace check, which
-    # retain a BOM. Python additionally treats U+001C through U+001F as whitespace.
-    override_text = (codex_state.data or b"").decode("utf-8", errors="replace")
-    has_override = any(
-        not character.isspace() or "\x1c" <= character <= "\x1f"
-        for character in override_text
-    )
-    if not has_override:
-        codex_path = codex / "AGENTS.md"
-        codex_state = read_file(codex_path)
-    claude_path = claude / "CLAUDE.md"
-    source_files = {source / relative for relative in payload}
-    for path, before in ((codex_path, codex_state), (claude_path, read_file(claude_path))):
-        if path in changes or path in source_files:
-            raise ValueError(f"Instruction and skill paths overlap: {path}")
-        after = managed_instructions(path, before.data or b"", short_lines)
-        changes[path] = Change(path, before, after)
-    return changes.values()
-
-
-def still_pending(change):
-    current = read_file(change.path)
-    if current.data == change.after:
-        return False
-    if current != change.before:
-        raise ValueError(f"File changed while installing. Run the installer again: {change.path}")
-    return True
-
-
-def replace_windows_file(temporary, path):
-    import ctypes
-    from ctypes import wintypes
-
-    replace = ctypes.WinDLL("kernel32", use_last_error=True).ReplaceFileW
-    replace.argtypes = [
-        wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPCWSTR,
-        wintypes.DWORD, wintypes.LPVOID, wintypes.LPVOID,
-    ]
-    replace.restype = wintypes.BOOL
-
-    # A backup path keeps the original file available if replacement fails
-    # after Windows has removed it from the destination path.
-    backup_dir = Path(tempfile.mkdtemp(dir=path.parent, prefix=f".{SKILL_NAME}-"))
-    backup = backup_dir / "original"
-    try:
-        if replace(str(path), str(temporary), str(backup), 0, None, None):
-            backup.unlink()
+def run(layout, action, *, interactive=False, apply=False, backup_id=None, replace_modified=False):
+    compact_home = layout.home if interactive else None
+    if action == "restore":
+        backup_id = backup_id or select_backup(layout, interactive)
+        if not backup_id:
             return
-        error = ctypes.WinError(ctypes.get_last_error())
-        if backup.exists():
-            try:
-                os.rename(backup, path)
-            except OSError as restore_error:
-                raise OSError(
-                    f"Could not replace {path}: {error}. Restore failed: {restore_error}. "
-                    f"Original file is at {backup}"
-                ) from restore_error
-        raise OSError(f"Could not replace {path}: {error}") from error
-    finally:
-        if not backup.exists():
-            backup_dir.rmdir()
-
-
-def apply_change(change):
-    if not still_pending(change):
-        return
-    change.path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            dir=change.path.parent, prefix=f".{SKILL_NAME}-", delete=False
-        ) as stream:
-            temporary = Path(stream.name)
-            stream.write(change.after)
-        if change.before.mode is not None and os.name != "nt":
-            temporary.chmod(change.before.mode)
-        if still_pending(change):
-            if os.name == "nt" and change.before.data is not None:
-                replace_windows_file(temporary, change.path)
+        changes = storage.restore_plan(layout, backup_id)
+        print(f"バックアップ {backup_id} の作成直前の状態に戻します。")
+    else:
+        status_only = action == "status"
+        if status_only:
+            action = "install"
+        plan = workflow.plan(layout, action, replace_modified)
+        if not interactive:
+            show_status(plan)
+        if plan.errors:
+            for problem in plan.errors:
+                print(problem)
+            if interactive and not status_only:
+                forced = workflow.plan(layout, action, True)
+                prompt = ("上記の管理対象も削除しますか？" if action == "uninstall"
+                          else "上記の管理対象も配布版で上書きしますか？")
+                if forced.errors or not confirm(prompt):
+                    return
+                plan = forced
             else:
-                os.replace(temporary, change.path)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+                show_changes(plan.changes, action, compact_home)
+                raise ValueError("先に上記の問題を確認してください。")
+        changes = plan.changes
+        if status_only:
+            print("インストール・更新した場合の変更予定")
+            show_changes(changes, action, compact_home)
+            return
+
+    print(f"{ACTIONS[action]}の変更予定")
+    show_changes(changes, action, compact_home)
+    if all(change.action == "UNCHANGED" for change in changes):
+        print("変更はありません。")
+        return
+    if interactive:
+        if not confirm(f"バックアップを作成し、{ACTIONS[action]}を実行しますか？"):
+            print("中止しました。")
+            return
+    elif not apply:
+        print("変更を反映するには --apply を指定してください。")
+        return
+    saved = storage.apply(layout, changes, action)
+    if saved:
+        print(f"{ACTIONS[action]}が完了しました。バックアップ ID  {saved}")
+        print("設定を読み込むには新しいセッションを開いてください。")
+        if not interactive:
+            show_status(workflow.plan(layout))
+
+
+def menu(layout):
+    actions = {"1": "install", "2": "uninstall", "3": "status", "4": "restore"}
+    while True:
+        show_status(workflow.plan(layout))
+        print("\n  1. インストール・更新\n  2. アンインストール\n  3. 導入状態の詳細"
+              "\n  4. バックアップから復元\n  0. 終了")
+        choice = input("操作を選んでください > ").strip()
+        if choice in ("0", ""):
+            return
+        if choice not in actions:
+            print("0 から 4 の番号を選んでください。")
+            continue
+        try:
+            run(layout, actions[choice], interactive=True)
+        except ERRORS as error:
+            print(f"エラー  {error}")
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--apply", action="store_true", help="write the planned changes")
-    parser.add_argument("--home", type=Path, help="use an isolated home for testing")
-    args = parser.parse_args()
-
+    for stream in (sys.stdout, sys.stderr):
+        if not stream.isatty():
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    args = parse_args()
     try:
-        home = (args.home if args.home is not None else Path.home()).expanduser().resolve()
-        changes = install_plan(home, args.home is not None)
-        for change in changes:
-            if args.apply:
-                apply_change(change)
-            print(f"{change.action:9}  {change.path}")
-        if not args.apply:
-            print("Use --apply to write the planned changes.")
-    except (OSError, RuntimeError, ValueError) as error:
-        parser.exit(1, f"Error: {error}\n")
+        home = (args.home or Path.home()).expanduser().absolute()
+        layout = workflow.Layout(home, args.home is not None)
+        if args.menu:
+            menu(layout)
+        else:
+            run(layout, args.action or "install", apply=args.apply, backup_id=args.backup_id,
+                replace_modified=args.replace_modified)
+    except EOFError:
+        print("\n操作を中止しました。")
+    except KeyboardInterrupt:
+        sys.exit("\n操作を中止しました。")
+    except ERRORS as error:
+        sys.exit(f"エラー  {error}")
 
 
 if __name__ == "__main__":

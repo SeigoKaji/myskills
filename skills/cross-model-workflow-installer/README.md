@@ -1,75 +1,114 @@
 # cross-model-workflow
 
-Codex と Claude Code に共通の作業分担ルールを入れる。新規案件では、依頼を直接受けたセッションが親を務める。親は必要に応じて別のモデルに実装やレビューを任せる。
+インストーラーを開くと、Codex と Claude Code のそれぞれに作業分担ルールが入っているか分かる。**確認だけなら `0` で終了する。** 設定は変わらない。
 
-## インストールする環境を選ぶ
+## メニューで導入・更新・アンインストールする
 
-親になる Codex または Claude Code のプロセスが動く環境で `install.py` を実行する。Windows 版が親なら Windows の PowerShell、WSL 内の CLI が親ならその WSL ディストリビューションを使う。リポジトリの置き場所や端末アプリの種類が同じでも、Windows と WSL のホームは別である。両方を親として使う場合は、それぞれで実行する。
+Python 3.8 以降を使う。追加のライブラリは不要である。Codex や Claude Code を使う環境で、このフォルダー（`skills/cross-model-workflow-installer/`）を開く。
 
-`cross-model-workflow/` が両ツールで使う共通のスキルである。`short.md` は各ツールの個人用指示ファイルに入れる常時指示である。`install.py` は Python 3.8 以降の標準ライブラリだけを使う。
+- **Windows** では `install.cmd` をダブルクリックする。PowerShell からは `python install.py` でも開ける。
+- **WSL** では、使っているディストリビューションの端末で `python3 install.py` を実行する。
+
+Windows と WSL ではホームが異なる。両方で使うなら、各環境で次の操作を繰り返す。
+
+| 番号 | 操作 |
+|---|---|
+| `1` | 初回はインストールする。導入済みなら手元の配布版に更新し、不足したファイルも補う。 |
+| `2` | 作業分担ルールをアンインストールする。ほかのスキルや個人用の指示は残す。 |
+| `3` | 導入状態の詳細と、インストール・更新を選んだ場合の変更予定を確認する。 |
+| `4` | 一覧で日時と操作を確認し、バックアップの番号を選んで操作の直前に戻す。 |
+| `0` | メニューを終了する。 |
+
+操作の対象は **Codex と Claude Code の両方** である。対象のパスと変更予定を確認し、反映する場合だけ `y` を入力する。手動変更を検出した場合は、その上書きや削除についても確認を求める。処理が終わったら、利用するツールで新規セッションを開く。
 
 ## 既存の共有チェックアウトから更新する
 
-作業ブランチを試す場合は、そのブランチの作業ツリーで以下のインストーラーを実行する。main に統合済みの変更を取り込むときは、次の例と同じパスへ `cd` する。`git status --short --branch` で `main` にいることと、作業ツリーに変更がないことを確認してから、`git pull --ff-only` を実行する。Windows と WSL が同じチェックアウトを使う場合、ここまでの作業は片方の端末で 1 回行えばよい。
+インストーラーは手元の配布版と配置先を比較する。ネットワークから新版を自動取得する機能はない。
 
-以下のコマンドは、Codex または Claude Code の CLI が動く環境で実行する。Windows と WSL の両方で CLI を使う場合は、それぞれで実行する。初回インストールも同じ手順で進める。パスは実際の配置に合わせる。
+1. `main` の変更を取り込む場合は、リポジトリで `git status --short --branch` を実行する。現在のブランチが `main` で、作業ツリーに変更がないことを確認し、`git pull --ff-only` を実行する。Windows と WSL が同じ作業ツリーを使う場合、取得は 1 回でよい。作業ブランチを試す場合は、その作業ツリーを使う。
+2. 各環境でメニューの `1` を選ぶ。旧版からの更新でも、先にアンインストールする必要はない。
+3. `3` で両ツールの導入状態を確認する。
 
-コマンドは 1 行ずつ順に実行する。最初のプレビューで対象パスを確認してから、`--apply` で設定を反映する。`CREATE` は新規作成、`UPDATE` は更新、`UNCHANGED` は変更不要を示す。最後のプレビューで対象がすべて `UNCHANGED` になることを確かめる。
+## 導入状態の読み方
 
-**Windows（PowerShell）**
+| 表示 | 対処 |
+|---|---|
+| 未インストール | 導入するには `1` を選ぶ。 |
+| インストール済み | 配布版と同じ版番号（例 `1.0.0`）なら、更新は不要である。 |
+| 更新あり | `1` で手元の配布版を反映する。「版情報なし」と出た場合も、更新時に版番号を記録する。 |
+| 一部不足 | `3` で不足箇所を確かめ、`1` で補う。 |
+| 手動変更 | 手編集を残すなら上書きや削除の確認で `N` を選ぶ。 |
+| 競合 | 表示されたパスを調べ、同名の別スキルや壊れた管理範囲など、競合の原因を解消する。 |
 
-```powershell
-cd 'C:\work\98_mytools\myskills'
-python .\skills\cross-model-workflow-installer\install.py
-python .\skills\cross-model-workflow-installer\install.py --apply
-python .\skills\cross-model-workflow-installer\install.py
-```
+「導入版の方が新しい」と出た場合、通常の更新は止まる。新しい版を使い続ける場合は、上書きの確認で `N` を選ぶ。
 
-**WSL**
+## コマンドで操作する
 
-```bash
-cd /mnt/c/work/98_mytools/myskills
-python3 ./skills/cross-model-workflow-installer/install.py
-python3 ./skills/cross-model-workflow-installer/install.py --apply
-python3 ./skills/cross-model-workflow-installer/install.py
-```
+このフォルダーで、目的に合う行を選んで実行する。WSL では `python` を `python3` に読み替える。`--action` で操作を指定するとメニューを開かない。**`--apply` を付けた場合だけ設定を変更する。**
 
-設定を反映した後は、利用している Codex と Claude Code のそれぞれで新規セッションを開く。
+| 目的 | コマンド |
+|---|---|
+| 状態を調べる | `python install.py --action status` |
+| 導入・更新の予定を確認する | `python install.py --action install --dry-run` |
+| 導入・更新を反映する | `python install.py --action install --apply` |
+| 削除予定を確認する | `python install.py --action uninstall` |
+| アンインストールする | `python install.py --action uninstall --apply` |
+| バックアップの一覧を見る | `python install.py --action restore` |
+| 復元予定を確認する | `python install.py --action restore --backup-id ID` |
+| 復元する | `python install.py --action restore --backup-id ID --apply` |
 
-## インストーラーの配置先を確認する
+変更予定の `CREATE` は新規作成、`UPDATE` は更新、`DELETE` は削除、`UNCHANGED` は変更不要を示す。既存の指示ファイルに初めて追記する場合も `UPDATE` と表示する。
 
-通常の配置先は次のとおりである。`~` はインストーラーを実行する環境のホームを示す。
+復元時は `ID` を一覧にあるバックアップ ID に置き換える。
+
+`--action status` は、手動変更や競合がある場合や導入版の方が新しい場合に終了コード `1` を返す。`--replace-modified` を付けると、`install` では手編集の上書きと古い配布版への変更を、`uninstall` では手編集した管理対象の削除を許可する。この指定でも競合は解消しない。
+
+引数なしで実行すると、入出力が端末ならメニューを開き、非対話環境なら導入・更新の予定を表示する。メニューを明示するには `--menu` を使う。従来の `python install.py --apply` も導入・更新に使える。
+
+## アンインストールと復元の違い
+
+**アンインストール**では、スキルの管理ファイルと個人用指示の管理範囲を取り除く。Codex では `AGENTS.md` と `AGENTS.override.md` の両方を調べる。個人用指示のファイル自体や、自分で追加したファイルは残る。指示の区切りに使った空行も残る場合がある。
+
+**復元**では、選んだ操作を取り消す。たとえば更新前の版を使うには、更新時のバックアップを選ぶ。インストーラーは変更前のファイルを `~/.cross-model-workflow/backups/<ID>.json` に自動保存する。個人用指示を変更するときはファイル全体を暗号化せずに保存するため、バックアップの公開や共有は避ける。
+
+復元対象のファイルが操作の直前とも直後とも異なる場合は、復元を中止する。たとえば、インストーラーが更新した `AGENTS.md` に後から個人用の指示を書き足した場合が該当する。配置先を変えた場合は、操作時の配置先に戻してから復元する。
+
+## スキルと指示の配置先を確認する
+
+`~` はインストーラーを実行する環境のホームを示す。`cross-model-workflow/` が共通のスキルである。`short.md` の内容は各ツールの個人用指示ファイルに追記する。
 
 | 対象 | スキルの配置先 | 常時指示の追記先 |
 |---|---|---|
 | Codex | `~/.agents/skills/cross-model-workflow/` | `$CODEX_HOME/AGENTS.md`。`CODEX_HOME` の既定値は `~/.codex`。同じ場所の `AGENTS.override.md` に指示があれば、そちらを使う。空白・改行だけの場合は `AGENTS.md` を使う。 |
 | Claude Code | `$CLAUDE_CONFIG_DIR/skills/cross-model-workflow/` | `$CLAUDE_CONFIG_DIR/CLAUDE.md`。`CLAUDE_CONFIG_DIR` の既定値は `~/.claude`。 |
 
-配置先に別の同名スキルがある場合や、既存の個人用指示ファイルを UTF-8 として読めない場合は、インストーラーが処理を中止する。個人用指示ファイルでは、`<!-- cross-model-workflow:begin -->` から `<!-- cross-model-workflow:end -->` までがインストーラーの管理範囲である。初回は範囲を追記し、更新時はその範囲を置き換える。
+各スキルの配置先にある `.cross-model-workflow.json` には、配布版の番号と、内容の変化を検出するためのハッシュ値を記録する。個人用指示ファイルでは、`<!-- cross-model-workflow:begin -->` から `<!-- cross-model-workflow:end -->` までを管理する。更新後も残したい指示はこの範囲の外に書く。
 
-配置先にシンボリックリンクや Windows のジャンクションがあり、ドライランが止まった場合は、表示されたパスが指す実体を確認する。手動で管理しているリンクなら、その管理元に同じ変更を取り込む。
+旧版の `SKILL.md` と版の記録がなく、有効な個人用指示に管理範囲だけが残っている場合は注意する。インストール時にその範囲を手動変更の確認なしで置き換える。
+
+個人用指示ファイルを UTF-8 として読めない場合は処理を中止する。シンボリックリンクや Windows のジャンクションが原因で止まった場合は、表示されたパスが指す実体を確認する。手動で管理しているリンクなら、その管理元に同じ変更を取り込む。
 
 ### 普段の設定から切り離して試す
 
-リポジトリのルートで `--home PATH` に空の作業用ディレクトリを指定する。この指定がある実行では、`CODEX_HOME` と `CLAUDE_CONFIG_DIR` を参照せず、配置先を `PATH` の下に置く。
+`--home PATH` に空の作業用ディレクトリを指定すると、配置先とバックアップを `PATH` の下に置く。この場合は `CODEX_HOME` と `CLAUDE_CONFIG_DIR` を参照しない。以下の例は、このフォルダーでテスト用のメニューを開く。
 
 **Windows（PowerShell）**
 
 ```powershell
 $testHome = Join-Path $env:TEMP ("cross-model-workflow-" + [guid]::NewGuid())
-python .\skills\cross-model-workflow-installer\install.py --home $testHome --apply
+python install.py --home $testHome --menu
 ```
 
 **WSL**
 
 ```bash
 test_home=$(mktemp -d)
-python3 ./skills/cross-model-workflow-installer/install.py --home "$test_home" --apply
+python3 install.py --home "$test_home" --menu
 ```
 
 ## Astra Orchestrator と併用する
 
-この手順は、書き手の選択、案件の親、独立レビュー、マージを決める。Codex 内での担当分けには、[Astra Orchestrator v2.7.0](../astra-sol-orchestrator-installer/README.md) を併用できる。既存の呼び出し名 `astra-sol-orchestrator` は更新のために維持する。旧版を使っている環境では両方を更新してから新規セッションを始める。このインストーラーはもう一方の設定や Paseo のプロファイルを書き換えない。
+新規案件では、依頼を直接受けたセッションが親を務める。親は共通の作業分担ルールに従い、書き手、独立レビューの担当、マージの手順を決める。Codex 内での担当分けには、[Astra Orchestrator v2.7.0](../astra-sol-orchestrator-installer/README.md) を併用できる。既存の呼び出し名 `astra-sol-orchestrator` は更新のために維持する。旧版を使っている環境では両方を更新してから新規セッションを始める。このインストーラーはもう一方の設定や Paseo のプロファイルを書き換えない。
 
 | 依頼を受けた親 | 通常の実装 | UI の状態管理などが主な難所 | 通常実装後の独立レビュー |
 |---|---|---|---|
@@ -105,12 +144,7 @@ Git の worktree は、同じリポジトリに属する別の作業ディレク
 
 ## 設定の反映と実装の委譲を確かめる
 
-1. 新規セッションのスキル一覧で `cross-model-workflow` を探す。ドライランに出た個人用指示ファイルを開き、管理範囲の内容を `short.md` と照合する。ここまでで設定の反映を確認できる。
+1. 新規セッションのスキル一覧で `cross-model-workflow` を探す。メニューの `3` で示した個人用指示ファイルを開き、管理範囲の内容を `short.md` と照合する。ここまでで設定の反映を確認できる。
 2. 検証用のリポジトリで、モデルやスキルの名前を出さずに設計を頼む。たとえば「CSV 出力の日時を既存のタイムゾーン設定にそろえる案を設計して。各出力経路とテストを調べて。今回は設計まで」と依頼する。設計を受け取ったら、対象のコードに差分がないことを確かめる。
 3. 同じ親に「その方針で実装して。各出力経路で確認して」と頼む。親に子のセッション ID（Paseo ではエージェント ID）を示してもらい、実際のモデル `gpt-6.3-astra` と推論量 `xhigh` を起動記録で確かめる。子の報告にある変更ファイルを差分と照合し、テスト結果を確認する。
    直前に親が「この方針で実装してよいですか」と聞いた場合は、「はい、お願いします」でも実装を依頼できる。
-
-## 手動で撤去する
-
-1. 導入時に表示された各ツールの配置先で、`SKILL.md` が入った `cross-model-workflow/` を削除する。
-2. 導入時に表示された個人用指示ファイルを開き、`<!-- cross-model-workflow:begin -->` から `<!-- cross-model-workflow:end -->` までを目印の行ごと削除する。
