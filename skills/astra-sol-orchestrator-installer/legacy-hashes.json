@@ -1,0 +1,188 @@
+{
+  "note": "Known unmodified previous releases through v2.6.0. Historical names are migration data only; default-four-skill remains frozen at pre-v2.1.",
+  "schema": 1,
+  "sha256_utf8_lf": {
+    "AGENTS.block.md": [
+      "71f460774f55a4f968500438351ae35a58579441a39eec07846bab31d3c6c755",
+      "a8f2d528af11cf6c73055b48b7dff0f13eeca2d0af86fda7fe4a28716c2c9f98",
+      "d7208f0ce9677f8ca539a39ec0fabd87ab109fe70ff22c26ba3ecc52fe8aeba8",
+      "87097810f3e2372547022f6a4699d91bc3bc235f9535ed9fe4ea842f5013fd43",
+      "acc4474e94d2845ca70fec6348ba7953429d3d2ab80025263ea5aeb2506231ad",
+      "a1f2aad5d26905fc7483b5449acbc0a8b68919ab6495b468c1f8010b29ac6464",
+      "0e33d31975b37e5f8edaf71af3a680c99c72352da4a8b40b88eeb6860024a2c9",
+      "08fb426f95d7aa66b7f4d35de09b7bc824cabd505dab4fed315d99ab5d0fb6d3"
+    ],
+    "agents/astra_low_specialist.toml": [
+      "4ba663d6c2a40cb3dd4eb542464201cd2fb2586e7b0e61eee03f77f10367b362"
+    ],
+    "agents/astra_max_specialist.toml": [
+      "c6ededb23f777ca10b6b427354bbf7bdc49e905bc61116be034b90d18ac8a74f",
+      "e34ee9a94d77452f6710387e334161abcbd9bfad96ec967841c3ba0cac1e08be"
+    ],
+    "agents/astra_ultra_specialist.toml": [
+      "ceebcda2acc57f23f960df0d664c6c87cc4d5f484a60259d4dd73b65db4debd8",
+      "c15ec8b1754a9be6135200ca2573a35436ae32cdc726d0c18f75198d850c2ec9",
+      "0af53a83745a5ea86e79b64fe47e55cb58cbad7c6b4e6f5ddc2140dd156445b1",
+      "84e116b75e2ea214b712ab921849a6dd0000f5db3100e5be0d216496da0f1d72",
+      "9c1812056d9b5911e044e207dcac92d8eba99be73e89f4cbc62f5a85d9b9b85d",
+      "5589a5db066cfa6bcdbb7aa03d0d12d4138af5c5e815d29586a27d641a559e60"
+    ],
+    "agents/luna_max_explorer.toml": [
+      "2f0c26938728db6936bc0949aab9c0e2bee95c8925197ea6c6557843acc98ea9"
+    ],
+    "agents/luna_max_runner.toml": [
+      "eb16cedee05a3d2f2a4842a1fcc2fb1905a65b0ffb6d3b0b58e0221654d7b52f"
+    ],
+    "agents/luna_max_verifier.toml": [
+      "020de8d7650842f12a1dd7b6de8063326d564db08ea9a37dd127173ef1a89928",
+      "0c81576344c0d5b4cd9ce990dbd34df726d89ca59dca1a9fde0b3b3790041e02",
+      "dc558708d8ca3f2eaa6d5a633b9891d325b4962dbfa2dbf8392d6318f7b4a0f2"
+    ],
+    "agents/luna_max_worker.toml": [
+      "fcb41ed84fce52e74f3afe9e7ec2a7ade2d0cc0465582e8d4b096c6ce954a80e",
+      "3862fa43c352c83d984a33bc5cda824211b16daf88a1a590dd5a680ebd0a564b",
+      "4540774cb254a0205171ad1c0ba89308a7cfddce7f0fffdc1f802edd6be1b13e"
+    ],
+    "agents/sol_max_design_specialist.toml": [
+      "e83bd7a3484ad8902193e8d37db75790e845a29708c1c58e9e9a5b07ed8b7c76",
+      "d262352527ddc4389c8388438347c129d5bf669068791faa25326d9ed4dfd1dd"
+    ],
+    "agents/sol_max_implementation_specialist.toml": [
+      "e58332b4bdd869a9092a2743d040f2783aedd1868b57cef2377e5286f154e8ea",
+      "8a41c4936322cf940b238cc6deea0758093f2ed11299ecb2aad7de5ea130429d"
+    ],
+    "agents/sol_max_specialist.toml": [
+      "4e9dc1d367a4f19979154ff58eac01e337392aa4091b3feaaf86e154a0acb9df",
+      "9188981385942e54eb7ba5347af10e0227896e3a448db370d8fc07238fcef107"
+    ],
+    "agents/sol_max_verifier.toml": [
+      "e8393786f474387e75e3a56ba9b593b7e1a8eb229b6d2bad409f267d593326b6",
+      "debd1123f6b3611d4e0fde87429e2eeb95f106780ee964dfbf686b7690854578"
+    ],
+    "agents/sol_max_worker.toml": [
+      "5589201721b6625d6e51521b7ccc661b5428e05fc0ae1b96482607aa66b5608e",
+      "f4d4ac26cc8e07de481e150f56da710947c3d7ef1243445157c882d6bf04214f"
+    ],
+    "agents/sol_ultra_specialist.toml": [
+      "8e7f1d8f54d9429be9d0267e8dad7397792804cdc1598d2a3344105cb956806d",
+      "6f03f820541aed1c75f2e007ca53e3fbf6458653ce331e42928386236dee41d5"
+    ],
+    "agents/sol_xhigh_design_specialist.toml": [
+      "d711b83f6fc1f73b76f0ce93c034b35b7cec78b613ada0808a10f637258c437d",
+      "81d983dbe946f89736237b1fa7448a72b79b4c32992e5d1c221f4de775c80724"
+    ],
+    "agents/sol_xhigh_implementation_specialist.toml": [
+      "28030accac2255547bc8c8eb63a874767cd443c44d1900828332ed72ea1fda0b",
+      "299570c041eb59d06c1a7080213484794c3462cf7ae8fe02d3d3fa92afe24935"
+    ],
+    "agents/sol_xhigh_verifier.toml": [
+      "917dc89c9964751c3e85dc07b3ce3c95b4953162c882f11c07de7dd8ba8eafb9",
+      "33e9bcffaf2f4b6e73e58cc868c395a5c0c0adfab442581104e7863154d5d7d0"
+    ],
+    "agents/sol_xhigh_worker.toml": [
+      "f91404cf367059df08473e8d7cde360bd7a6a11f87fa8d17306084242d8dea38",
+      "b36b03b77ce23a8bacc2bc3c16df300f0d6aec680e27da244f749eb516739e00"
+    ],
+    "agents/terra_max_coder.toml": [
+      "8fabbc2b38a76f96a086b1385a75da3edacbb6113f6e3dffd58075dc5eff1dc3"
+    ],
+    "agents/terra_max_reviewer.toml": [
+      "7190cd6b014ce712a8b0013b5ab13abd7cf3f2841377dac90ba6361d04f4965e"
+    ],
+    "agents/terra_ultra_specialist.toml": [
+      "ebb7bd0b0432c5185bfa116b337386441f5d96ff989b95e8686faa30cc03e99c",
+      "97c9e7749421a0ddb1a3f03b208952063b9306c0ec99cf797ee5bbad8a24b940",
+      "4c9007f1bf6a7c67ce5856c10e16c30b5a5c61bb837b64260f8052f6116a08e5",
+      "92c1d464c4fc68235cf24151ad0cada20fb5974c554d06062684567e13c1dc8f"
+    ],
+    "config-snippet.toml": [
+      "cbf5f17e694eca2fb799ae5ccb54744cf4c4441c8920bfe9e1d61fa4029880a6",
+      "4fb0f5bfd5745e3403257c86c9cb539075b635799985d90e1f672483a722cc43",
+      "a403f91addc2e5186f713952258b4579e427f0862f2c849496ca558561e02441",
+      "1caf460e69b2f999bf09d9fd47b77daea8ea46f7876f8ea3c6d5b871610ae041",
+      "0093d84bea2c594484b728e09ada83edc73e137c3f5eaf932d509d5e47d511d7",
+      "1b65966e6b7769ee94309e1340f4fa3d6750d365fdea00b7ab706a8a40fa5fa9"
+    ],
+    "default-four-skill/astra-luna-orchestrator/SKILL.md": [
+      "62f59dc94b0cbbe56a8931c5b4ac07503264ce9ceedd7454cee3c0cda2e63a84"
+    ],
+    "default-four-skill/astra-luna-orchestrator/agents/openai.yaml": [
+      "2968081d97906d50feac68b5fe54754e7602e9c2319f218b02319ed278ef77fa"
+    ],
+    "default-four-skill/astra-luna-orchestrator/references/astra-guidance.md": [
+      "e036b38fe2a08d33a29f4519b70bff6d0975f901a46ab72f1f9d420bc2ea8c8a"
+    ],
+    "default-four-skill/astra-luna-orchestrator/references/orchestration-playbook.md": [
+      "bd5e2e1f9912918635f7f53ec9a74e153f7b7aa7663636bb004f09f13e6b4ded"
+    ],
+    "default-four-skill/sol-luna-orchestrator/SKILL.md": [
+      "3408965edfec2408c30b8f1c2da970a3e11ceb00bd47033e46cd4f41144f28b1",
+      "9b74114de948d57f063cf3d801747947f3b40340f984c635502e6afaeb3d82d2"
+    ],
+    "default-four-skill/sol-luna-orchestrator/references/orchestration-playbook.md": [
+      "afd56beebc996fe31fefa9c8e6eff6ab258b42af92ca7aeabd9e547eb8b01b28",
+      "670e0eef420dfac7c93d81a26f07fa8761cc97f5be2868727be3102dad32a184"
+    ],
+    "skill/astra-luna-orchestrator/SKILL.md": [
+      "62f59dc94b0cbbe56a8931c5b4ac07503264ce9ceedd7454cee3c0cda2e63a84",
+      "bc55005b0da5b3cb2b89c37b6786226e38eda726be70223c4718f7cb74a0a6d4",
+      "2db70c0097b103efe8f111c18f3993d5643b34b8c9a5db967ba22cd890aafb96",
+      "718f99cc67a2f093d88cb26f5f4738acc5e0595dc2c4c61e9f3f17f3f698bb5a"
+    ],
+    "skill/astra-luna-orchestrator/agents/openai.yaml": [
+      "2968081d97906d50feac68b5fe54754e7602e9c2319f218b02319ed278ef77fa",
+      "11a2e613ffe894789be05ad0f8d3ba2b0f75019898a1f8a86aab2f6ceac2f951"
+    ],
+    "skill/astra-luna-orchestrator/references/astra-guidance.md": [
+      "e036b38fe2a08d33a29f4519b70bff6d0975f901a46ab72f1f9d420bc2ea8c8a",
+      "50447df2996451d3c7a7ab1040c6e4113268b2ca7f6113b4afd1025e3636d13a",
+      "dcb156318aec2ed090510d9d2e7c6d8bc4ab290fcd56b977715eb06aab9068ee"
+    ],
+    "skill/astra-luna-orchestrator/references/orchestration-playbook.md": [
+      "bd5e2e1f9912918635f7f53ec9a74e153f7b7aa7663636bb004f09f13e6b4ded",
+      "45b6c7060b9dbf67978e471b40a0b27a87de41239e031f34fe135445396ab88d",
+      "92916c23ad6d6ca72673020d225eed60a91c1597e7c335c24f4f515cd7b95cf4",
+      "0b9d40cc3042091b29f72e12619cee33b8669031dd84f2c062017766ad314a74"
+    ],
+    "skill/astra-sol-orchestrator/SKILL.md": [
+      "6ba02339e96d9f12ded023fe89445d1b9a3a836f2ff992faade5671e204c4153",
+      "ef66e335bfd7e955054a3e31612675cd0d87ed8541167c4cbc64f88566bb0e69",
+      "853be832b97ce99820abc6d813beb461268e06d04023f00c38f8f439a9939606"
+    ],
+    "skill/astra-sol-orchestrator/agents/openai.yaml": [
+      "59907d9b6b1f11472ed18bf64e97f9a7e32f5133c4ac3e53271527b2abe01463",
+      "bbca791fd63c3d9392c0fb0f8369f16e7102e6e15a4cd50ac4b79d5ba4f04398",
+      "9f586f1710223b6d64515a346d1ae45d2e89da59382447103c16b1c212505770"
+    ],
+    "skill/astra-sol-orchestrator/references/astra-guidance.md": [
+      "dcb156318aec2ed090510d9d2e7c6d8bc4ab290fcd56b977715eb06aab9068ee",
+      "9a49da07a7ee488e9f2ae0901ff77736a3d383ab6213b15dfc35a96e50faf424",
+      "aee925464879a11b1c61f20ba866495f2586af1696adb0ad5eacea0bfebef9d4"
+    ],
+    "skill/astra-sol-orchestrator/references/orchestration-playbook.md": [
+      "0b9d40cc3042091b29f72e12619cee33b8669031dd84f2c062017766ad314a74",
+      "17f7e7f92a0ad20907ce1cd3ef60ab3c584cf581480445181bd7da75949fd6f0",
+      "c8c34b7d2439859af5c5849612de51ac8fd8289060843ee1d0ed1f9178354487"
+    ],
+    "skill/sol-luna-orchestrator/SKILL.md": [
+      "3408965edfec2408c30b8f1c2da970a3e11ceb00bd47033e46cd4f41144f28b1",
+      "9b74114de948d57f063cf3d801747947f3b40340f984c635502e6afaeb3d82d2"
+    ],
+    "skill/sol-luna-orchestrator/references/orchestration-playbook.md": [
+      "afd56beebc996fe31fefa9c8e6eff6ab258b42af92ca7aeabd9e547eb8b01b28",
+      "670e0eef420dfac7c93d81a26f07fa8761cc97f5be2868727be3102dad32a184"
+    ]
+  },
+  "source_versions": [
+    "1.0.0",
+    "1.1.0",
+    "2.0.0",
+    "2.1.0",
+    "2.1.1",
+    "2.2.0",
+    "2.3.0",
+    "2.4.0",
+    "2.4.1",
+    "2.5.0"
+  ]
+}

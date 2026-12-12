@@ -1,0 +1,9 @@
+# Reference only: install.py merges these settings; do not append this whole file.
+model = "gpt-6.3-astra"
+model_reasoning_effort = "ultra"
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 8
+default_subagent_model = "gpt-6.3-astra"
+default_subagent_reasoning_effort = "xhigh"

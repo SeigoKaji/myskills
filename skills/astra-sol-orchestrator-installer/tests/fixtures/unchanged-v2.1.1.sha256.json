@@ -1,0 +1,10 @@
+{
+  "install.ps1": "e72e1f4b9b9f0774e0b93d97ab91f7c5c803786f77f815a76e2255400393b2f3",
+  "install.sh": "a8799563c76939751a0a83b2814866435d03fd387854e9579e959fec4b729631",
+  "payload/agents/astra_max_specialist.toml": "e34ee9a94d77452f6710387e334161abcbd9bfad96ec967841c3ba0cac1e08be",
+  "payload/agents/astra_ultra_specialist.toml": "c15ec8b1754a9be6135200ca2573a35436ae32cdc726d0c18f75198d850c2ec9",
+  "payload/agents/luna_max_verifier.toml": "dc558708d8ca3f2eaa6d5a633b9891d325b4962dbfa2dbf8392d6318f7b4a0f2",
+  "payload/agents/luna_max_worker.toml": "4540774cb254a0205171ad1c0ba89308a7cfddce7f0fffdc1f802edd6be1b13e",
+  "payload/config-snippet.toml": "a403f91addc2e5186f713952258b4579e427f0862f2c849496ca558561e02441",
+  "tools/probe_python.py": "6a686062820cfb54cba92245e923c550f70c065d0eb044e7d2339d4c728c3d47"
+}

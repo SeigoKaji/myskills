@@ -1,0 +1,18 @@
+{
+  "PAYLOAD-SHA256.json": "d13614621e65462e4a29467c0e41c3b78819bd021d9c80145f42f8d97f9c642b",
+  "install.ps1": "e72e1f4b9b9f0774e0b93d97ab91f7c5c803786f77f815a76e2255400393b2f3",
+  "install.sh": "a8799563c76939751a0a83b2814866435d03fd387854e9579e959fec4b729631",
+  "legacy-hashes.json": "d2473fb767cc521fbb880e1ebbd09eb627413ed11e44c6b18a31f2a12235707f",
+  "payload/AGENTS.block.md": "a1f2aad5d26905fc7483b5449acbc0a8b68919ab6495b468c1f8010b29ac6464",
+  "payload/agents/astra_ultra_specialist.toml": "84e116b75e2ea214b712ab921849a6dd0000f5db3100e5be0d216496da0f1d72",
+  "payload/agents/sol_max_design_specialist.toml": "d262352527ddc4389c8388438347c129d5bf669068791faa25326d9ed4dfd1dd",
+  "payload/agents/sol_max_implementation_specialist.toml": "8a41c4936322cf940b238cc6deea0758093f2ed11299ecb2aad7de5ea130429d",
+  "payload/agents/sol_max_verifier.toml": "debd1123f6b3611d4e0fde87429e2eeb95f106780ee964dfbf686b7690854578",
+  "payload/agents/sol_max_worker.toml": "f4d4ac26cc8e07de481e150f56da710947c3d7ef1243445157c882d6bf04214f",
+  "payload/config-snippet.toml": "1caf460e69b2f999bf09d9fd47b77daea8ea46f7876f8ea3c6d5b871610ae041",
+  "payload/skill/astra-sol-orchestrator/SKILL.md": "6ba02339e96d9f12ded023fe89445d1b9a3a836f2ff992faade5671e204c4153",
+  "payload/skill/astra-sol-orchestrator/agents/openai.yaml": "59907d9b6b1f11472ed18bf64e97f9a7e32f5133c4ac3e53271527b2abe01463",
+  "payload/skill/astra-sol-orchestrator/references/astra-guidance.md": "dcb156318aec2ed090510d9d2e7c6d8bc4ab290fcd56b977715eb06aab9068ee",
+  "payload/skill/astra-sol-orchestrator/references/orchestration-playbook.md": "0b9d40cc3042091b29f72e12619cee33b8669031dd84f2c062017766ad314a74",
+  "tools/probe_python.py": "6a686062820cfb54cba92245e923c550f70c065d0eb044e7d2339d4c728c3d47"
+}

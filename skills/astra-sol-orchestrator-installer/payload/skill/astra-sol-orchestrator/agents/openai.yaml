@@ -1,0 +1,6 @@
+interface:
+  display_name: "Astra Orchestrator"
+  short_description: "GPT-6.3 Astra で調査・実装・検証を分担し、最終版を確認"
+  default_prompt: "$astra-sol-orchestrator で依頼の範囲と完了条件を確かめ、GPT-6.3 Astra の担当に分けて成果と検証結果をまとめてください。"
+policy:
+  allow_implicit_invocation: true

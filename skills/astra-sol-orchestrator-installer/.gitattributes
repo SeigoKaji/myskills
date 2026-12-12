@@ -1,0 +1,2 @@
+# Checksums and portable shell scripts require the same bytes on Windows and WSL.
+* text eol=lf

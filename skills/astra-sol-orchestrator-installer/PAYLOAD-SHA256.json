@@ -1,0 +1,14 @@
+{
+  "legacy-hashes.json": "3655b1ae448308bc8ad0f2204713391c5584cfc6b498ed4a9bd5db77ff45ad61",
+  "payload/AGENTS.block.md": "43446c4fb84b3d5d2ec7ef098276f24b5d5570592ae98bcb2cefd77f3283fac2",
+  "payload/agents/astra_ultra_specialist.toml": "dd99eeda2e5df9720857506c5669faea6eb0eca49a34ab7ffa90ffdff15bba90",
+  "payload/agents/astra_xhigh_design_specialist.toml": "c6cece661f6be2a7b2a9a35e8107bde4ff1686cf4b3cecacd6e5fe83e9068e1b",
+  "payload/agents/astra_xhigh_implementation_specialist.toml": "3db41004bc6282ddd2584b27d4f664b5f254c67000afd6f3cf760c28dc9b658a",
+  "payload/agents/astra_xhigh_verifier.toml": "9f5be2bc6583c312b36fd9cb5362143603d33a33e7e18cce0830018c1a5adc25",
+  "payload/agents/astra_xhigh_worker.toml": "fbd9434625e6e44f16ea7aac958db2ffab6ed928af8a42fd2bc5bcb2007845d8",
+  "payload/config-snippet.toml": "feb4fc21e6e2b4b77de8178cbbe369c818e41b2f1cbf8ec735bb82044b046370",
+  "payload/skill/astra-sol-orchestrator/SKILL.md": "844ac73d0bef9e465d01815b33a271fcb99030358ea63697d73940fe499c301b",
+  "payload/skill/astra-sol-orchestrator/agents/openai.yaml": "76e1f4b95f9dfc7fc0f26fc51a708eed439fab5431eff1b8d7077ed4e35586f1",
+  "payload/skill/astra-sol-orchestrator/references/astra-guidance.md": "f504cdb64b13633014471a4f161a4ca9c0997a1e060af0e3f6645d33c6f0c983",
+  "payload/skill/astra-sol-orchestrator/references/orchestration-playbook.md": "42083a252dba8f0b3358e59d09262933c1654e4ad77c7b33931bc2ed64c95840"
+}
