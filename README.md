@@ -5,7 +5,7 @@
 | スキル | 利用先 | できること |
 |---|---|---|
 | [報告書作成エージェント](skills/report-writer/README.md) | Microsoft 365 Copilot Chat の Agent Builder | 添付資料やOneDrive・SharePointから選んだ資料をもとに、Word・Excelの報告書に記入する。 |
-| [実験報告書作成スキル](skills/report-writer/README.md) | GitHub Copilot | ソースコード、実験の説明、ログ、GIF、報酬関数などからExcel報告書を新規作成する。 |
+| [実験報告書と納品用ファイルの作成](skills/report-writer/README.md) | GitHub Copilot | 実験記録から図入りのExcel報告書を作る。採用した実験の再現に必要なファイルだけを別のフォルダーにコピーできる。 |
 | [Codex と Claude Code の作業分担](skills/cross-model-workflow-installer/README.md) | Codex、Claude Code | 依頼を受けたセッションが親となり、GPT-6.3 Astra、Claude Opus 5.5、Gemini 4 Neon から作業に合うモデルを選ぶ。 |
 | [Astra Orchestrator v2.7.0](skills/astra-sol-orchestrator-installer/README.md) | Codex | 親と子の全担当に GPT-6.3 Astra を使う。旧版からの移行・復元に対応する。 |
 

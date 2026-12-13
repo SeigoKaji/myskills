@@ -20,6 +20,15 @@ UTF-8 の JSON オブジェクトを使う。必須は「報告書名」のみ�
 | 考察・結論 | 結果の考察 | 結論 | 今後の課題 |
 | 付録 | 補足資料 | 補足データ | 参照資料 |
 
+## 実験別の説明と図
+
+任意の `実験別` は、報告する実験を順に並べた配列。要素ごとに `番号`・`表題` と、`目的`・`方法`・`結果`・`考察`・`根拠` を指定する。番号は実験ごとに一意で、条件・結果表と同じ文字列（半角換算 11 字以内）。本文 5 欄は各 5 行に収まる一段落か `null`。説明ページと図は考察・結論の後、付録の前に入る。[実験記録](stages.md#実験ごとの記録) からの組み立ては自動。直接入力する場合、`資料指紋` は不要で、`実験条件`・`実験結果` は JSON の最上位に置く。
+
+各実験の `図` は省略できる。使う場合は、「数式」か「画像」の一方と「説明」を組にした配列を渡す。
+
+- 数式は Matplotlib の mathtext で、区切りの `$` や手動の幅指定を使わずに一行で書く。JSON では `\\` でバックスラッシュ一文字を表す。変数には英数字を使い、記号の意味、単位、適用条件を説明に書く。元の係数や符号を確かめ、長い式は意味の切れ目で分ける。
+- 画像は `report.json` と同じフォルダーか、その下の静止画 PNG。組み立て前の実験記録では `plan.json` を起点にする。区切りは `/`、絶対パス・親参照・リンクは使わない。説明には対応する実験、画像の出所と読み取れる事実を記す。図は 1 ページに 2 件までで、説明は 4 行以内に収める。
+
 ## 根拠の照合
 
 - 同じ seed だけで試行を結び付けない。実験番号、試行 ID、条件、版を照合し、ログの行、表のシートと行、関数名を残す。集計行と個別試行を二重に数えない。平均には対象件数と除外条件を添える。
@@ -27,11 +36,11 @@ UTF-8 の JSON オブジェクトを使う。必須は「報告書名」のみ�
 
 ## GIF の確認
 
-ファイルごとに出力先を分けて一覧を作る。`frames-run/sheet.png` は先頭と末尾を含む最大 12 枚の抜粋。必要な箇所だけ原寸の `frame-*.png` を開く。抜粋にないコマが必要な場合だけ、2 行目のように 0 始まりで指定する。
+ファイルごとに出力先を分けて一覧を作る。`.report-work/frames/E01/sheet.png` は先頭と末尾を含む最大 12 枚の抜粋。必要な箇所だけ原寸の `frame-*.png` を開く。抜粋にないコマが必要な場合だけ、2 行目のように 0 始まりで指定する。
 
 ```sh
-python .github/skills/experiment-report/scripts/gif_frames.py run.gif frames-run
-python .github/skills/experiment-report/scripts/gif_frames.py run.gif frames-detail --frames 0 3 5
+python .github/skills/experiment-report/scripts/gif_frames.py runs/E01/run.gif .report-work/frames/E01
+python .github/skills/experiment-report/scripts/gif_frames.py runs/E01/run.gif .report-work/frames/E01-detail --frames 0 3 5
 ```
 
 確認した試行、ファイル、フレーム番号を記す。`frames.csv` の `elapsed_ms` は GIF の表示上の経過時間で、空欄は不明。実験時刻との対応はログで確かめる。見ていないコマや別の試行に観察結果を広げない。

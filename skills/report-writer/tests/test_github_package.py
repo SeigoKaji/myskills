@@ -9,9 +9,11 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = "github-copilot/experiment-report"
-DEDICATED = ("SKILL.md", "references/input.md", "scripts/build_report.py", "scripts/gif_frames.py")
-SHARED = ("scripts/layout.py", "scripts/render_workbook.py")
+REPORT = (
+    "SKILL.md", "references/input.md", "references/stages.md", "scripts/build_report.py",
+    "scripts/gif_frames.py", "scripts/stage_report.py", "scripts/figures.py",
+)
+DELIVERY = ("SKILL.md", "references/manifest.md", "scripts/copy_delivery.py")
 
 
 class GitHubPackageTests(unittest.TestCase):
@@ -28,9 +30,17 @@ class GitHubPackageTests(unittest.TestCase):
                               cwd=self.root, capture_output=True, encoding="utf-8")
 
     def test_install_tree_with_fixed_workbook_and_no_other_files(self):
-        sources = {name: f"{SOURCE}/{name}" for name in DEDICATED}
-        sources.update({name: f"evaluation-report-workbook/{name}" for name in SHARED})
-        sources["assets/template.xlsx"] = "templates/template.xlsx"
+        sources = {
+            f"{skill}/{name}": f"github-copilot/{skill}/{name}"
+            for skill, resources in (("experiment-report", REPORT), ("experiment-delivery", DELIVERY))
+            for name in resources
+        }
+        sources.update({
+            "experiment-report/references/AGENTS.snippet.md": "github-copilot/AGENTS.snippet.md",
+            "experiment-report/scripts/layout.py": "evaluation-report-workbook/scripts/layout.py",
+            "experiment-report/scripts/render_workbook.py": "evaluation-report-workbook/scripts/render_workbook.py",
+            "experiment-report/assets/template.xlsx": "templates/template.xlsx",
+        })
         for source in sources.values():
             destination = self.root / source
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -38,10 +48,12 @@ class GitHubPackageTests(unittest.TestCase):
         private = self.root / "evaluation-report-workbook/assets/template.xlsx"
         private.parent.mkdir()
         private.write_bytes(b"private override")
-        (self.root / SOURCE / "report.json").write_bytes(b"private data")
+        (self.root / "github-copilot/experiment-report/report.json").write_bytes(b"private data")
+        (self.root / "github-copilot/experiment-delivery/delivery.json").write_bytes(b"private list")
+        (self.root / "AGENTS.md").write_text("local rules", encoding="utf-8")
         result = self.run_builder()
         self.assertEqual(result.returncode, 0, result.stderr)
-        prefix = ".github/skills/experiment-report/"
+        prefix = ".github/skills/"
         with ZipFile(self.package) as archive:
             self.assertCountEqual(archive.namelist(), [prefix + name for name in sources])
             for name, source in sources.items():

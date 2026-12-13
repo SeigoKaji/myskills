@@ -10,10 +10,15 @@ import tempfile
 import unittest
 
 from openpyxl import load_workbook
+from PIL import Image
 
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTE = "記録装置の交換前の値は取り消し、交換後に再測定した値を採用した。超過の原因はまだ特定できていない。"
+
+
+DETAIL = {"番号": "E01", "表題": "基準条件", "目的": "基準を満たすか確認した。",
+          "方法": None, "結果": "所要時間は10.2秒だった。", "考察": None, "根拠": "run.log 2行目"}
 
 
 class ReportTests(unittest.TestCase):
@@ -119,6 +124,90 @@ class ReportTests(unittest.TestCase):
                 result = self.run_report({"報告書名": "測定", **fields})
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(diagnostic, result.stderr)
+                self.assertFalse(self.output.exists())
+
+    def test_individual_experiments_keep_shared_sheets_and_appendix(self):
+        base = load_workbook(self.template)
+        title = "記録装置の交換後に実施した各種試験条件および試験結果の評価"
+        result = self.run_report({
+            "報告書名": "測定", "実験概要": ["全実験の共通事項", None, None],
+            "実験条件": [["E01", "回数", 1, "回", None]],
+            "実験結果": [["E01", "時間", 10.2, "秒", None, None]],
+            "実験別": [DETAIL, {**DETAIL, "番号": "E02", "表題": title, "方法": NOTE, "結果": None}],
+            "付録": ["参照資料の一覧", None, None],
+        })
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("E02 の結果", result.stdout)
+        book = load_workbook(self.output)
+        self.assertEqual(book.sheetnames, base.sheetnames[:-1] + ["3.1 実験別", "3.2 実験別", "付録"])
+        self.assertEqual(book["2.1 実験概要"]["D5"].value, "全実験の共通事項")
+        self.assertEqual(book["2.2 実験条件"]["A4"].value, "E01")
+        self.assertEqual(book["2.3 実験結果"]["C4"].value, 10.2)
+        self.assertEqual(book["付録"]["D5"].value, "参照資料の一覧")
+        one, two = book["3.1 実験別"], book["3.2 実験別"]
+        self.assertEqual(one["D5"].value, DETAIL["目的"])
+        self.assertEqual(one["D10"].value, DETAIL["結果"])
+        self.assertEqual(one["D15"].value, DETAIL["根拠"])
+        self.assertEqual(one["C7"].value, "3.1.2　方法")
+        self.assertIsNone(one["D8"].value)
+        self.assertIsNone(two["D12"].value)
+        self.assertIn(title, two["B2"].value + two["B3"].value)
+        self.assertEqual("".join(row[0].value or "" for row in two["D8:D9"]), NOTE)
+        self.assertEqual(two["C11"].value, "3.2.3　結果")
+        self.assertIsNone(two["C14"].value)
+        self.assertFalse(two["D8"].alignment.wrap_text)
+        self.assertEqual(two["C11"]._style, book["2.1 実験概要"]["C4"]._style)
+        self.assertFalse(two.sheet_view.showGridLines)
+        self.assertIn("$A$1:$AL$33", two.print_area)
+        self.assertEqual(two.page_setup.fitToHeight, 1)
+
+    def test_five_full_sections_fit_on_one_print_page(self):
+        body = "試験結果" * 40
+        item = {**DETAIL, **dict.fromkeys(("目的", "方法", "結果", "考察", "根拠"), body)}
+        result = self.run_report({"報告書名": "実験", "実験別": [item]})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        ws = load_workbook(self.output)["3.1 実験別"]
+        for start in (5, 11, 17, 23, 29):
+            self.assertEqual("".join(row[0].value for row in ws[f"D{start}:D{start + 4}"]), body)
+        self.assertEqual(ws.max_row, 33)
+
+    def test_figure_is_relative_to_json_and_follows_its_experiment(self):
+        shutil.copyfile(ROOT / "github-copilot/experiment-report/scripts/figures.py",
+                        self.script.with_name("figures.py"))
+        self.request = self.folder / "input/report.json"
+        directory = self.request.parent / "figures"
+        directory.mkdir(parents=True)
+        Image.new("RGB", (40, 25), "white").save(directory / "frame.png")
+        figure = {"画像": "../figures/frame.png", "説明": "E01の記録を確認した。"}
+        report = {"報告書名": "測定", "実験別": [
+            {**DETAIL, "図": [figure]}, {**DETAIL, "番号": "E02"}
+        ]}
+        rejected = self.run_report(report)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn("E01", rejected.stderr)
+        self.assertFalse(self.output.exists())
+        figure["画像"] = "figures/frame.png"
+        result = self.run_report(report)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        book = load_workbook(self.output)
+        self.assertEqual(book.sheetnames[-4:], ["3.1 実験別", "3.1 図 1", "3.2 実験別", "付録"])
+        self.assertEqual(len(book["3.1 図 1"]._images), 1)
+        self.assertEqual(book["3.1 図 1"]["D5"].value, figure["説明"])
+
+    def test_reject_wrong_experiment_keys_duplicates_and_overflow(self):
+        cases = [
+            ([DETAIL, DETAIL], "重複"),
+            ([{**DETAIL, "説明": "追加"}], "説明"),
+            ([{k: v for k, v in DETAIL.items() if k != "結果"}], "結果"),
+            ([{**DETAIL, "表題": ""}], "表題"),
+            ([{**DETAIL, "根拠": "長文" * 200}], "根拠"),
+        ]
+        for items, diagnostic in cases:
+            with self.subTest(diagnostic=diagnostic):
+                result = self.run_report({"報告書名": "測定", "実験別": items})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(diagnostic, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
                 self.assertFalse(self.output.exists())
 
     def test_unrepresentable_numbers_fail_before_float_rounding(self):

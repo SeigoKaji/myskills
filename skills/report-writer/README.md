@@ -10,24 +10,40 @@
 | 利用先 | 用途 | 使うファイル |
 |---|---|---|
 | [Microsoft 365 Copilot Chat](#copilot-chat-basic-でexcelの様式を選ぶ) | 指定様式や登録した様式でExcel・Wordの報告書を作成、修正する。 | `instructions.txt`、`evaluation-report-workbook.zip`、`writing-technical-japanese.zip` |
-| [GitHub Copilot](#github-copilot-で実験報告書を新規作成する) | リポジトリのソースコードや実験記録から、同梱の空様式でExcel報告書を新規作成する。 | `github-copilot-experiment-report.zip` |
+| [GitHub Copilot](#github-copilot-で実験報告書と納品用ファイルを作る) | 実験結果をExcel報告書にまとめる。採用した実験を再現するためのファイルも別に選べる。 | `github-copilot-experiment-report.zip` |
 
-## GitHub Copilot で実験報告書を新規作成する
+## GitHub Copilot で実験報告書と納品用ファイルを作る
 
-1. `github-copilot-experiment-report.zip` を対象リポジトリのルートで展開する。すでに `.github/skills/experiment-report/` があれば上書きせず、別の場所に展開して差分を確認する。導入後は `.github/skills/experiment-report/SKILL.md` があることを確かめる。[GitHubのプロジェクト用スキル](https://docs.github.com/en/copilot/concepts/customizations/agent-skills)
-2. スクリプトを実行する環境にPython 3.10以上、openpyxl 3.1以上、Pillowを用意する。印刷ページの画像化にはLibreOfficeとPopplerも使う。
-3. GitHub CopilotでGPT-6 Lunaを使う場合は、利用者がモデルを選ぶ。次の例のパス、試行名、成功条件の参照先、出力名を案件に合わせて依頼する。
+`github-copilot-experiment-report.zip` には、独立して使える2つのスキルが入っている。既存の実験ファイルは今の配置で使える。報告書を作らずに納品用のファイルだけを選ぶこともできる。
 
-   ```text
-   experiment-report で runs/ 配下の試行AとBを比較し、Excel報告書を trial-comparison.xlsx に新規作成してください。
-   成功条件は docs/evaluation.md の「到達基準」を使ってください。
-   runs/ のログ・結果表・GIFと src/reward.py を照合し、判定の根拠と未確認事項を示してください。
-   実験コードは実行しないでください。
-   ```
+1. 対象リポジトリの `.github/skills/` に `experiment-report/` や `experiment-delivery/` がすでにあれば、上書きせずに別の場所でZIPを展開して差分を確認する。初回はリポジトリのルートでZIPを展開する。`.github/skills/` の下に `experiment-report/SKILL.md` と `experiment-delivery/SKILL.md` があることを確認する。[GitHubのプロジェクト用スキル](https://docs.github.com/en/copilot/concepts/customizations/agent-skills)
+2. Python 3.10以上を用意する。報告書の作成にはopenpyxl 3.1以上とPillow、数式を図にする場合はMatplotlib、印刷ページを画像にする場合はLibreOfficeとPopplerも使う。納品用のコピーにはPythonの標準ライブラリだけを使う。
+3. 実験の記録方法を毎回の作業で共有したい場合は、[追記例](./github-copilot/AGENTS.snippet.md)を既存の規約に合わせ、次のどちらか一方の末尾に加える。`AGENTS.md` に対応した環境ではリポジトリ直下の `AGENTS.md`、GitHub.comのCopilot Chatでは `.github/copilot-instructions.md` を使う。ZIP内では `.github/skills/experiment-report/references/AGENTS.snippet.md` に同じ文面がある。[環境別の対応状況](https://docs.github.com/en/copilot/reference/custom-instructions-support)
 
-Copilotが指定範囲から試行ごとの条件・測定値・根拠を抽出し、[入力形式](./github-copilot/experiment-report/references/input.md)に沿って要約する。利用者がJSONを用意する必要はない。GIFのフレーム抽出、Excelへの記入、文字の収まりの検査は付属のスクリプトが担う。GitHub版は所定のセルに記入するため、同梱の空様式を使う。
+### 実験結果をExcelにまとめる
 
-この分担と依頼例は、OpenAIの[GPT-6 ファミリーのモデルガイド第2章](https://openai.com/ja-JP/index/practical-guide-building-gpt-6/)と[モデル選択ガイド](https://developers.openai.com/api/docs/guides/model-selection)を参考にした。
+GitHub CopilotでGPT-6 Lunaを使う場合は利用者がモデルを選ぶ。対象、資料のパス、成功条件の参照先、出力名を案件に合わせて指定する。
+
+```text
+experiment-report で runs/E01 と runs/E02 を比較し、Excel報告書を evaluation.xlsx に新規作成してください。
+成功条件は docs/evaluation.md の「到達基準」です。各実験のログ・結果表・GIFと src/reward.py を照合してください。
+全体の集計と実験ごとの目的・方法・結果・考察を記し、報酬の式は図で示してください。根拠と未確認事項も添えてください。
+実験コードは実行しないでください。
+```
+
+Copilotが資料を照合し、[実験別の分析記録](./github-copilot/experiment-report/references/stages.md)を `.report-work/` に残す。実験を追加したときは、同じ作業フォルダーを使い、追加分と資料が変わった実験を指定する。記録と資料の対応を確かめた上で、変更のない分析を再利用できる。
+
+利用者がJSONを用意する必要はない。Copilotが[入力形式](./github-copilot/experiment-report/references/input.md)に沿って条件・測定値・根拠をまとめ、スクリプトがGIFのフレーム抽出、図の配置、同梱の空様式への記入、文字の収まりの検査を担う。この分担と依頼例は、OpenAIの[GPT-6 ファミリーのモデルガイド第2章](https://openai.com/ja-JP/index/practical-guide-building-gpt-6/)と[モデル選択ガイド](https://developers.openai.com/api/docs/guides/model-selection)を参考にした。
+
+### 採用した実験の再現に必要なファイルを選ぶ
+
+```text
+experiment-delivery で runs/E02 の評価を再現するためのファイルだけを選び、
+リポジトリ内の相対パスを保って ../delivery にコピーしてください。
+採用した版と照合し、不足や配布できないものがあれば理由を示してください。
+```
+
+コピー先はリポジトリ外の未作成フォルダーにする。Copilotがコード、設定、入力、依存関係をたどって[納品リスト](./github-copilot/experiment-delivery/references/manifest.md)を作り、スクリプトが各ファイルのSHA-256を照合する。分析記録、ログ、他の試行、秘密情報は含めない。実験の再実行や外部送信は行わない。先に対象だけ確認したい場合は「一覧のみ」と指定する。
 
 ## Copilot Chat (Basic) でExcelの様式を選ぶ
 

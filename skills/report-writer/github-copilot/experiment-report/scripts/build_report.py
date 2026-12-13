@@ -143,11 +143,107 @@ def fill_table(ws, rows, first, last, kinds, missing):
         ws.print_area = f"A1:{chr(64 + len(kinds))}{end}"
 
 
-def build(data):
+def paragraph(ws, area, value, label, paragraphs, missing):
+    if value is None:
+        missing.append(label)
+        return
+    try:
+        layout.write_grid(ws, area, text(value, "本文"))
+    except ValueError as exc:
+        raise ValueError(f"{label} ({ws.title}!{area}): {exc}") from exc
+    paragraphs.append((ws.title, area, value))
+
+
+def add_experiments(book, experiments, source_dir, paragraphs, missing):
+    if not isinstance(experiments, list):
+        raise ValueError("実験別 は実験ごとの配列を指定")
+    fields = ("目的", "方法", "結果", "考察", "根拠")
+    required = {"番号", "表題", *fields}
+    seen = set()
+    # Copy the empty overview before filling the shared narrative.
+    overview = book["2.1 実験概要"]
+    for i, item in enumerate(experiments, 1):
+        label = f"実験別の{i}件目"
+        if not isinstance(item, dict):
+            raise ValueError(f"{label} はオブジェクトを指定")
+        unknown = item.keys() - required - {"図"}
+        if unknown:
+            raise ValueError(f"{label} の未対応のキー: {', '.join(sorted(unknown))}")
+        absent = required - item.keys()
+        if absent:
+            raise ValueError(f"{label} の項目が不足: {', '.join(sorted(absent))}")
+        number = text(item["番号"], f"{label} の番号")
+        if number != number.strip() or layout._units(number) > 11:
+            raise ValueError(f"{label} の番号は前後に空白のない半角換算11字以内を指定")
+        if number in seen:
+            raise ValueError(f"{label} の番号が重複: {number}")
+        seen.add(number)
+        title = text(item["表題"], f"{label} の表題")
+        prefix = f"3.{i}"
+        ws = book.copy_worksheet(overview)
+        ws.title = f"{prefix} 実験別"
+        ws.print_area = "A1:AL33"
+        ws.sheet_view.showGridLines = False
+        ws["B2"].value = None
+        ws["B3"]._style = copy(overview["B2"]._style)
+        ws.row_dimensions[3].height = overview.row_dimensions[2].height
+        paragraph(ws, "B2:AL3", f"{prefix}　{number}　{title}", f"{number} の表題", paragraphs, missing)
+        if not ws["B3"].value:
+            ws.row_dimensions[3].height = overview.row_dimensions[3].height
+        for row in (14, 24):
+            ws[f"C{row}"].value = None
+            ws[f"C{row}"]._style = copy(overview["C5"]._style)
+            ws.row_dimensions[row].height = overview.row_dimensions[5].height
+        # Measure each paragraph in the same five blank grid rows. Reserve up
+        # to four gaps between headings, giving the full text priority.
+        blocks = []
+        for field in fields:
+            if item[field] is None:
+                missing.append(f"{number} の{field}")
+                blocks.append([])
+                continue
+            try:
+                layout.write_grid(ws, "D5:AJ9", text(item[field], "本文"))
+            except ValueError as exc:
+                raise ValueError(f"{number} の{field}（最大5行）: {exc}") from exc
+            cells = [c for (c,) in ws["D5:D9"] if c.value is not None]
+            blocks.append([c.value for c in cells])
+            for c in cells:
+                c.value = None
+        gaps = 25 - sum(map(len, blocks))
+        row = 4
+        for n, (field, lines) in enumerate(zip(fields, blocks), 1):
+            heading = ws[f"C{row}"]
+            heading._style = copy(overview["C4"]._style)
+            ws.row_dimensions[row].height = overview.row_dimensions[4].height
+            put(heading, f"{prefix}.{n}　{field}")
+            for j, line in enumerate(lines, row + 1):
+                put(ws[f"D{j}"], line)
+            if lines:
+                paragraphs.append((ws.title, f"D{row + 1}:AJ{row + len(lines)}", item[field]))
+            row += 1 + len(lines) + (n <= gaps)
+        figures = item.get("図", [])
+        if not isinstance(figures, list):
+            raise ValueError(f"{number} の図は配列を指定")
+        if figures:
+            if source_dir is None:
+                raise ValueError(f"{number} の図に必要な入力JSONのフォルダーが未指定")
+            try:
+                from figures import add_figures
+                add_figures(book, prefix, number, figures, source_dir)
+            except ImportError as exc:
+                raise ValueError(f"{number} の図に必要なモジュールがない: {exc}") from exc
+            except ValueError as exc:
+                raise ValueError(f"{number} の図: {exc}") from exc
+    if experiments:
+        book.move_sheet("付録", offset=len(book.sheetnames) - len(SHEETS))
+
+
+def build(data, source_dir=None):
     if not isinstance(data, dict):
         raise ValueError("入力はJSONオブジェクトを指定")
     keys = ["報告書名", "版", "更新日", *SECTIONS, *TABLES]
-    unknown = data.keys() - set(keys)
+    unknown = data.keys() - set(keys) - {"実験別"}
     if unknown:
         raise ValueError(f"未対応のキー: {', '.join(sorted(unknown))}")
     original = load_workbook(TEMPLATE, rich_text=True)
@@ -157,6 +253,7 @@ def build(data):
     cover(book["表紙"], data)
     missing = [key for key in keys if data.get(key) is None]
     paragraphs = []
+    add_experiments(book, data.get("実験別", []), source_dir, paragraphs, missing)
     for key, index in SECTIONS.items():
         parts = data.get(key)
         if parts is None:
@@ -165,14 +262,7 @@ def build(data):
             raise ValueError(f"{key} は小見出し順の3要素の配列を指定")
         sheet = SHEETS[index]
         for n, (part, area) in enumerate(zip(parts, AREAS), 1):
-            if part is None:
-                missing.append(f"{key}の{n}欄目")
-                continue
-            try:
-                layout.write_grid(book[sheet], area, text(part, "本文"))
-            except ValueError as exc:
-                raise ValueError(f"{key}の{n}欄目 ({sheet}!{area}): {exc}") from exc
-            paragraphs.append((sheet, area, part))
+            paragraph(book[sheet], area, part, f"{key}の{n}欄目", paragraphs, missing)
     book.iso_dates = True  # Keep dates as dates for the saved-width check.
     for key, (index, first, last, kinds) in TABLES.items():
         if data.get(key) is not None:
@@ -185,6 +275,11 @@ def build(data):
     book.save(buffer)
     buffer.seek(0)
     saved = load_workbook(buffer, rich_text=True)
+    if saved.sheetnames != book.sheetnames or saved.sheetnames[-1] != "付録":
+        raise ValueError("保存後のシート構成を確認できない")
+    expected = sum(len(item.get("図", [])) for item in data.get("実験別", []))
+    if expected and sum(len(ws._images) for ws in saved.worksheets) != expected:
+        raise ValueError("保存後の図の数が入力と一致しない")
     for name, area, part in paragraphs:
         ws = saved[name]
         issues = layout.check_grid(ws, area)
@@ -212,7 +307,7 @@ def main():
             raise ValueError("出力には未使用の .xlsx ファイル名を指定")
         data = json.loads(args.json_file.read_text(encoding="utf-8-sig"),
                           parse_float=Decimal, object_pairs_hook=unique_keys)
-        content, missing = build(data)
+        content, missing = build(data, args.json_file.resolve().parent)
         with args.output.open("xb") as stream:
             stream.write(content)
     except InvalidOperation:

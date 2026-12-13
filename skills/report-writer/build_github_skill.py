@@ -1,22 +1,30 @@
-"""Package the GitHub Copilot project skill with its fixed workbook layout."""
+"""Package the report and delivery skills without copying project-specific files."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
-SKILL = "experiment-report"
-SOURCE = Path("github-copilot") / SKILL
-SHARED = Path("evaluation-report-workbook/scripts")
+SOURCE = Path("github-copilot")
 FILES = {
-    "SKILL.md": SOURCE / "SKILL.md",
-    "references/input.md": SOURCE / "references/input.md",
-    "scripts/build_report.py": SOURCE / "scripts/build_report.py",
-    "scripts/gif_frames.py": SOURCE / "scripts/gif_frames.py",
-    "scripts/layout.py": SHARED / "layout.py",
-    "scripts/render_workbook.py": SHARED / "render_workbook.py",
-    # build_report.py fills known cells. Never substitute an Agent Builder override.
-    "assets/template.xlsx": Path("templates/template.xlsx"),
+    f"experiment-report/{name}": SOURCE / "experiment-report" / name
+    for name in (
+        "SKILL.md", "references/input.md", "references/stages.md",
+        "scripts/build_report.py", "scripts/gif_frames.py",
+        "scripts/figures.py", "scripts/stage_report.py",
+    )
 }
+FILES.update({
+    f"experiment-delivery/{name}": SOURCE / "experiment-delivery" / name
+    for name in ("SKILL.md", "references/manifest.md", "scripts/copy_delivery.py")
+})
+# Install the snippet as a reference. Never overwrite project instructions.
+FILES.update({
+    "experiment-report/references/AGENTS.snippet.md": SOURCE / "AGENTS.snippet.md",
+    "experiment-report/scripts/layout.py": Path("evaluation-report-workbook/scripts/layout.py"),
+    "experiment-report/scripts/render_workbook.py": Path("evaluation-report-workbook/scripts/render_workbook.py"),
+    # The report generator targets the cells in the bundled workbook.
+    "experiment-report/assets/template.xlsx": Path("templates/template.xlsx"),
+})
 
 
 def build():
@@ -29,7 +37,7 @@ def build():
         output = Path(temp) / target.name
         with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
             for name, source in FILES.items():
-                archive.write(root / source, f".github/skills/{SKILL}/{name}")
+                archive.write(root / source, f".github/skills/{name}")
         output.replace(target)
     print(target)
 
