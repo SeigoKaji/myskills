@@ -1,80 +1,97 @@
-# writing-technical-japanese
+# writing-technical-japanese v1.0.0
 
-Claude CodeとCodexに、日本語の文章規則を入れるためのパッケージです。根拠は、木下是雄『理科系の作文技術』と結城浩『数学文章作法 基礎編』です。
+Codex、Claude Code、Antigravityで、同じ日本語の作文ルールを使うためのパッケージです。普段の会話には短縮版を使い、文書や連絡文の作成・推敲では、数値や条件を原文と照合します。木下是雄『理科系の作文技術』と結城浩『数学文章作法 基礎編』を参考にしています。
 
-## 中身
+## 旧版からの変更
 
+- 一文の仕様やメールの推敲にも詳細版を使います。コマンドだけを求められたときは、説明を加えません。
+- 不明な単位や境界値、原因、担当者を勝手に補わない例を加えました。推奨、義務、可能性、保証を区別します。
+- PaseoでAntigravityを選んだ場合にも使えるようにしました。例えば、Gemini 4 NeonをAntigravity経由で使うときは、Antigravityが読み込む場所に配置します。
+- インストーラーを3環境で共通化しました。以前の版を使っている場合も、先に削除せずに更新できます。**Python 3.8以上**が必要です。追加のパッケージは使いません。
+
+## 導入する
+
+ダウンロードしたファイルをリポジトリに置いただけでは、各アプリの設定は変わりません。アプリを実行するユーザーで、`skills/writing-technical-japanese-installer` を開きます。WindowsとWSLのホームは別々です。Paseoの場合は、対象のCLIを動かしている側で実行してください。
+
+**Windows** では `install.cmd` をダブルクリックします。PowerShellから実行する場合は次のコマンドでも開けます。
+
+```powershell
+py -3 .\install.py --menu
 ```
-writing-technical-japanese-installer/
-├── README.md                             このファイル
-├── install.ps1                           Windows用インストーラー
-├── install.sh                            WSL・Linux・macOS用インストーラー
-├── short.md                              短縮版（常に適用する指示）
-└── writing-technical-japanese/
-    └── SKILL.md                          スキル本体（詳しい規則）
-```
 
-## インストール
-
-zipを展開し、このフォルダ（`install.ps1` と `install.sh` があるフォルダ）で次を実行します。
-
-### WSL
+**WSL、Linux、macOS** では次のコマンドを実行します。
 
 ```bash
-cd /mnt/c/Users/<Windowsのユーザー名>/Downloads/writing-technical-japanese-installer
-bash install.sh
+bash ./install.sh --menu
 ```
 
-### Windows（PowerShell）
+メニューの `1` で導入・更新先を確認し、`y` で反映します。`2` は削除、`3` は状態と変更予定の確認、`4` はバックアップからの復元、`0` は終了です。反映後は、対象のアプリで新しいセッションを開きます。
+
+### 使うアプリを選ぶ
+
+既定では3アプリすべてのファイルを配置します。アプリ自体はインストールしません。1つだけ更新する場合は `--target codex`、`--target claude`、`--target antigravity` のいずれかを指定します。
+
+例えば、WindowsでAntigravityだけを更新する場合は、上の行で変更予定を確認し、下の行で反映します。
 
 ```powershell
-cd $env:USERPROFILE\Downloads\writing-technical-japanese-installer
-powershell -ExecutionPolicy Bypass -File .\install.ps1
+py -3 .\install.py --target antigravity --dry-run
+py -3 .\install.py --target antigravity --apply
 ```
 
-エクスプローラーの「すべて展開」を使うと、同じ名前のフォルダが二重にできることがあります。その場合は、内側のフォルダに移動して実行してください。インストーラーは自分が置かれたフォルダを基準にファイルを探すので、置き場所に関係なく動きます。
+`.\install.ps1`、`bash ./install.sh`、`python3 install.py` にも同じ引数を渡せます。`--dry-run` と `--action status` では書き込みません。`--home パス` を指定すると、環境変数による配置先の変更を無視し、指定先を仮のホームとして使います。
 
-```powershell
-cd $env:USERPROFILE\Downloads\writing-technical-japanese-installer\writing-technical-japanese-installer
-```
+## 配置先と確認方法
 
-WindowsとWSLでは、ホームフォルダが別です。Claude CodeやCodexを動かしている側で実行してください。両方で使う場合は、両方で実行します。
-
-インストールが終わったら、Claude CodeとCodexを起動し直してください。
-
-## インストーラーが書き込む場所
-
-| | Claude Code | Codex |
+| アプリ | 短縮版の追記先 | 詳細版の配置先 |
 |---|---|---|
-| スキル本体 | `~/.claude/skills/writing-technical-japanese/` | `~/.agents/skills/writing-technical-japanese/` |
-| 短縮版 | `~/.claude/CLAUDE.md` の末尾に追記 | `~/.codex/AGENTS.md` の末尾に追記 |
+| Codex | `~/.codex/AGENTS.md` または有効な `AGENTS.override.md` | `~/.agents/skills/writing-technical-japanese/SKILL.md` |
+| Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills/writing-technical-japanese/SKILL.md` |
+| Antigravity | `~/.gemini/GEMINI.md` | `~/.gemini/config/skills/writing-technical-japanese/SKILL.md` |
 
-Windowsでは、`~` は `C:\Users\<ユーザー名>` です。
+- `CODEX_HOME` はCodexの指示ファイルの場所を変えます。上書き用のファイルが空白だけなら通常のファイルを使います。旧版の管理部分しかない場合も、通常のファイルへ移します。
+- `CLAUDE_CONFIG_DIR` が設定されていれば、Claude Codeの両方の配置先に使います。環境変数を変更する前の別のホームや設定先には手を加えません。
+- Antigravity CLIで `~/.gemini/antigravity-cli/skills/` や `~/.gemini/skills/` に同名のスキルがあれば、そちらが優先されるため警告します。既存の別コピーは変更しません。プロジェクト独自の読み込み設定や手動の登録は、アプリ側でも確認してください。
+- `--target` で選ぶのは書き込み先です。`GEMINI.md` や `~/.agents/skills/` を共有する別のツールにも影響することがあります。Web版のアカウント設定や別のPCに変更を送る処理はありません。
 
-- 既存の内容は消しません。短縮版は、次の2行の目印で囲んで追記します。
-  - `<!-- writing-technical-japanese:begin -->`
-  - `<!-- writing-technical-japanese:end -->`
-- 何度実行しても重複しません。2回目以降は、目印で囲んだ部分を新しい内容に置き換えます。規則を直したときは、もう一度実行すれば更新されます。
-- 環境変数 `CODEX_HOME` が設定されていれば、`~/.codex` の代わりにそのフォルダを使います。
-- `AGENTS.override.md` があれば、`AGENTS.md` の代わりにそちらに書き込みます。Codexは、このファイルがあるとそちらだけを読むからです。
-- 文字コードは、BOMなしのUTF-8で書き込みます。
+導入済みという表示は、配置したファイルの状態を示します。Codexでは `$writing-technical-japanese`、Claude Codeでは `/writing-technical-japanese` を指定して試せます。Antigravityでは、Paseoが使う環境の `agy` で `/skills` を開き、名前と読み込み元を確認します。表示されたスキルを明示的に呼び出す場合は `/writing-technical-japanese` を使います。
 
-## 2つのファイルの役割
+[短縮版](short.md)は共通の指示です。[詳細版](writing-technical-japanese/SKILL.md)が自動で使われるかは、アプリの設定と依頼内容によります。例えば、次の文を推敲させて、原文に欠けている30日ちょうどの扱いを勝手に決めていないかを確認できます。
 
-- **短縮版（`short.md`）**：`CLAUDE.md` と `AGENTS.md` は毎回読み込まれます。そのため、短縮版はすべての日本語出力に効きます。
-- **スキル本体（`SKILL.md`）**：AIが必要だと判断したときだけ読み込まれます。長い文書を書くときに、詳しい規則を使わせるためのものです。
+> 仕様書の一文を直して。「30日未満なら継続し、30日を超えた場合は停止する。」
 
-短縮版の最後の行で、長い文書ではスキルの規則に従うよう指示しています。
+## 更新・削除・復元
 
-## 確認する
+短縮版は `<!-- writing-technical-japanese:begin -->` と `<!-- writing-technical-japanese:end -->` の間で管理します。個人の指示はこの外に書いてください。`SKILL.md` と同じ場所に `.writing-technical-japanese.json` を置き、版と内容の照合に使います。
 
-- Claude Code：スキルの一覧に `writing-technical-japanese` が出るか確かめます。
-- Codex：スキルの選択画面に出るか確かめます。指示ファイルが読まれているかは、`codex exec "List active instruction sources"` で確認できます。
-- 日本語で短い質問をして、前置きなしに結論から答えれば、短縮版が効いています。
+- 変更があるときだけ、`~/.writing-technical-japanese/backups/` に操作前のファイルを記録します。個人の指示を含むため、バックアップは共有しないでください。
+- 旧配布版と内容が一致する場合は更新できます。管理部分を直接編集している場合、同名の別のファイルがある場合、目印の欠落・重複、UTF-8以外の設定、リンクなどを検出した場合は、選択した全対象への書き込みを止めます。表示された箇所を確認し、独自の指示は管理範囲外に残してください。
+- 削除の対象は、管理するスキル本体、管理記録、短縮版の管理部分です。同じフォルダー内の独自ファイルや既存のバックアップは残ります。指示ファイルは空になっても残します。
+- 復元は操作直前のファイル全体を戻します。操作後に加えた別の編集と競合する場合や、配置先が異なる場合は中止します。その場合は変更箇所を比較してから統合してください。復元時にもバックアップを作ります。
 
-## アンインストール
+メニューを使わない場合の例です。`--action restore` で一覧を表示し、`ID` を一覧の値に置き換えます。復元と削除の例はどちらもプレビューです。実行するときだけ末尾に `--apply` を付けます。
 
-1. 次の2つのフォルダを削除します。
-   - `~/.claude/skills/writing-technical-japanese/`
-   - `~/.agents/skills/writing-technical-japanese/`
-2. `~/.claude/CLAUDE.md` と `~/.codex/AGENTS.md` を開き、`<!-- writing-technical-japanese:begin -->` から `<!-- writing-technical-japanese:end -->` までを削除します。
+```bash
+python3 install.py --action restore
+python3 install.py --action restore --backup-id ID
+python3 install.py --action uninstall
+```
+
+## 保守とテスト
+
+作文ルールを変更するときは、短縮版、詳細版の冒頭の説明、本文で対象がそろっているかを確認します。[7種類の確認用の依頼](tests/writing-cases.md)を使って、変更前後の出力を比べられます。
+
+[報告書作成エージェント](../report-writer/README.md)は詳細版だけを使います。詳細版を編集したら、このフォルダーで次を実行します。最初のコマンドで `../report-writer/writing-technical-japanese.zip` を作り直し、次のコマンドで内容の一致とインストーラーの動作を確認します。テスト先は一時フォルダーです。
+
+```bash
+python3 -B build_report_zip.py
+python3 -B -m unittest discover -s tests -v
+```
+
+Windowsでは `python3` を `py -3` に置き換えられます。Agent Builderに登録済みのZIPは、更新後のものを改めて登録します。
+
+## 読み込み先の参考資料
+
+- OpenAIの[スキル](https://learn.chatgpt.com/docs/build-skills)と[AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
+- Anthropicの[スキル](https://code.claude.com/docs/en/skills)、[CLAUDE.md](https://code.claude.com/docs/en/memory)、[設定](https://code.claude.com/docs/en/settings)
+- Googleの[Antigravityのルール](https://antigravity.google/docs/rules/)、[スキル](https://antigravity.google/docs/skills/)、[読み込み順](https://antigravity.google/docs/customization-discovery/)
+- Paseoの[Antigravity連携](https://paseo.sh/docs/supported-providers/antigravity)
