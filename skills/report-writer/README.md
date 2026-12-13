@@ -1,22 +1,51 @@
-# Copilot Chat (Basic) で納品報告書の下書きを作る
+# Copilotで報告書の下書きを作る
 
-チャットに直接添付した資料と、OneDrive for BusinessやSharePointから選んだ資料を使って、記入済みのExcelまたはWordを作る。空様式があれば、その複製の指定欄に記入する。利用者はファイルをダウンロードし、根拠を照合してから所定の場所に保存する。
+| 利用先 | 用途 | 使うファイル |
+|---|---|---|
+| [Microsoft 365 Copilot Chat](#copilot-chat-basic-でexcelの様式を選ぶ) | 指定様式や登録した様式でExcel・Wordの報告書を作成、修正する。 | `instructions.txt`、`evaluation-report-workbook.zip`、`writing-technical-japanese.zip` |
+| [GitHub Copilot](#github-copilot-で実験報告書を新規作成する) | リポジトリのソースコードや実験記録から、同梱の空様式でExcel報告書を新規作成する。 | `github-copilot-experiment-report.zip` |
 
-## 導入先でExcel用のZIPを作る
+## GitHub Copilot で実験報告書を新規作成する
 
-**`template.xlsx` は同梱していない。** Excel報告書の既定の様式には、導入先で管理する空様式を使う。報告書の修正は作成したエージェントのチャットで依頼する。Agent Builderで設定やスキルを更新するのは、今後の案件にも変更を適用するときに限る。
+1. `github-copilot-experiment-report.zip` を対象リポジトリのルートで展開する。すでに `.github/skills/experiment-report/` があれば上書きせず、別の場所に展開して差分を確認する。導入後は `.github/skills/experiment-report/SKILL.md` があることを確かめる。[GitHubのプロジェクト用スキル](https://docs.github.com/en/copilot/concepts/customizations/agent-skills)
+2. スクリプトを実行する環境にPython 3.10以上、openpyxl 3.1以上、Pillowを用意する。印刷ページの画像化にはLibreOfficeとPopplerも使う。
+3. GitHub Copilotで実験資料とソースコードの場所を示し、次のように依頼する。
 
-1. 正本を作業フォルダーの外に保管する。Excelの通常表示と印刷プレビューで、節と本文の字下げ・文字サイズ、行末、表の配色を確かめる。意図しない青い表や文字切れがすでにあれば、問題のない元の版を使う。過去の出力や修正途中の下書きを正本にしない。
-2. 登録先での共有が許された正本の**コピー**を、このフォルダーの `evaluation-report-workbook/assets/template.xlsx` に置く。記入済みの作例は案件ごとに「記入見本」として添付する。
-3. `skills/report-writer` で次を実行する。作成にはPython 3の標準ライブラリだけを使う。
+   ```text
+   experiment-report を使い、実験の説明、run1.log、run2.log、結果表、
+   run1.gif、報酬の説明、ソースコードからExcel報告書を作ってください。
+   実験コードは実行せず、根拠と未確認事項も示してください。
+   ```
+
+資料を[入力形式](./github-copilot/experiment-report/references/input.md)に沿って `report.json` にまとめた場合は、リポジトリのルートから次のコマンドでも作成できる。出力には未使用のファイル名を指定する。
+
+```sh
+python .github/skills/experiment-report/scripts/build_report.py report.json report.xlsx
+```
+
+ソースから配布ZIPを作る場合は `skills/report-writer` で `python build_github_skill.py` を実行する。GitHub版は所定のセルに記入するため、常に `templates/template.xlsx` を収録する。Agent Builder用に差し替えた様式は使わない。
+
+## Copilot Chat (Basic) でExcelの様式を選ぶ
+
+配布用の `evaluation-report-workbook.zip` には、[評価報告書の空様式](./templates/template.xlsx)を収録した。**この様式を使う場合は、そのまま[登録手順](#agent-builder-に登録する)へ進む。** 案件ごとに別の様式を使う場合は、チャットでファイルを「今回の様式」と指定する。
+
+同梱の空様式は、表紙、変更履歴、要約、目的、1.1 ソースコードの構成、1.2 ソースコードの実行方法、実験の各シート、付録の順で構成する。説明は方眼の行に分け、実験条件や測定値は表に記入する。記入済みの作例は「記入見本」として添える。
+
+報告書の修正は作成したエージェントのチャットで依頼する。Agent Builderで設定やスキルを更新するのは、今後の案件にも変更を適用するときに限る。
+
+### 標準の様式を差し替える場合やソースからZIPを作る場合
+
+1. 独自の様式を使う場合は、共有を許可された正本のコピーを `evaluation-report-workbook/assets/template.xlsx` に置く。正本は作業フォルダーの外に保管する。Excelの通常表示と印刷プレビューで、節と本文の字下げ・文字サイズ、行末、表の配色を確かめる。過去の出力や修正途中の下書きを正本にしない。
+2. `build_workbook_zip.py` があるフォルダー（リポジトリでは `skills/report-writer`）で次を実行する。Python 3.8以上の標準ライブラリを使う。
 
    ```sh
    python build_workbook_zip.py
    ```
 
-   成功すると、このフォルダーに `evaluation-report-workbook.zip` ができる。表示されたSHA-256はZIP内の様式の照合に使う。WindowsではPowerShellで `Get-FileHash -LiteralPath '正本のパス' -Algorithm SHA256` を実行し、大文字と小文字の違いを除いて値が一致することを確認する。ZIPの作成に失敗しても前回のZIPが残る場合がある。成功するまで登録しない。
+   独自の様式がない場合は `templates/template.xlsx` を使う。どちらのファイルも変更せず、選んだ様式だけをZIP内の `assets/template.xlsx` に入れる。独自の様式を読み取れない場合や、両方ともない場合は作成を中止する。失敗時に残った前回のZIPを登録しない。
+3. 成功すると、同じフォルダーに `evaluation-report-workbook.zip` ができる。表示された使用元とSHA-256を正本と照合する。WindowsではPowerShellで `Get-FileHash -LiteralPath '正本のパス' -Algorithm SHA256` を実行し、大文字と小文字の違いを除いて値が一致することを確かめる。
 
-Pythonを使えない場合は、`evaluation-report-workbook` から次の5ファイルだけを空の作業用フォルダーに同じ配置でコピーし、**フォルダーの中身**を圧縮する。ZIPを開くと直下に `SKILL.md` があることを確認する。
+Pythonを使えない場合は、空の作業用フォルダーに `evaluation-report-workbook` の指示、手順、スクリプト2件と、選んだ様式を次の配置でコピーする。**フォルダーの中身**を圧縮し、ZIPの直下に `SKILL.md` があることを確認する。
 
 ```text
 evaluation-report-workbook.zip
@@ -28,7 +57,7 @@ evaluation-report-workbook.zip
    └─ render_workbook.py
 ```
 
-様式と作成したZIPはGitの管理対象から除外している。ZIPには様式の内容がそのまま入るため、共有範囲は正本と同じように管理する。Agent Builderでは1ファイル25 MB、ZIP全体50 MBが上限である。[Microsoft Learnの対応形式と上限](https://learn.microsoft.com/ja-jp/plugins/declarative-agent-skills)
+独自の様式と生成したZIPはGitの管理対象から除外している。ZIPには様式の内容がそのまま入るため、共有範囲は正本と同じように管理する。Agent Builderでは1ファイル25 MB、ZIP全体50 MBが上限である。[Microsoft Learnの対応形式と上限](https://learn.microsoft.com/ja-jp/plugins/declarative-agent-skills)
 
 ## Agent Builder に登録する
 
@@ -45,7 +74,7 @@ evaluation-report-workbook.zip
 
    | ZIP | 登録後に確認する点 |
    |---|---|
-   | 上で作った `evaluation-report-workbook.zip` | `evaluation-report-workbook` の指示とファイル一覧を開き、[Excel用の指示](./evaluation-report-workbook/SKILL.md)と上記の構成に合うことを確認する。 |
+   | 配布用または自分で作成した `evaluation-report-workbook.zip` | `evaluation-report-workbook` の指示とファイル一覧を開き、[Excel用の指示](./evaluation-report-workbook/SKILL.md)と上記の構成に合うことを確認する。 |
    | [writing-technical-japanese.zip](./writing-technical-japanese.zip) | `writing-technical-japanese` が一覧にある。要旨・結果・考察を書くときと推敲するときに使う。リポジトリで作文スキルの原版（`skills/writing-technical-japanese-installer/writing-technical-japanese/SKILL.md`）を更新した場合は、このファイルだけをZIP直下に入れ直して再登録する。 |
 
 4. 初回は「ナレッジ」を空にして、案件ごとに資料を選ぶ。「すべてのWebサイトを検索」が表示される場合はオフにする。「ドキュメント、グラフ、コードを作成」の設定が表示されれば有効にする。「開始プロンプト」には、例えば次の2件を登録できる。[Microsoft Learnの設定手順](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents) ／ [Web検索の設定](https://learn.microsoft.com/en-us/plugins/agent-builder-add-knowledge#public-websites)
@@ -103,18 +132,18 @@ Excel報告書の初稿では、案件ごとに指定した様式を優先する
 
 ### Excelの表示と修正
 
-登録した様式の欄名に合わせて次の例を試す。最初は案件様式を添付せず、登録した様式が使われるかを確かめる。
+最初は案件様式を添付せず、登録した様式が使われるかを確かめる。次の例は同梱の空様式に対応する。独自の様式ではシート名と欄名を合わせる。
 
 ```text
-Excelの報告書を作成してください。「目的」「結果」の説明と、条件別の結果表に記入してください。
+登録したExcelの空様式を使ってください。「目的」の評価目的、「要約」の主な結果と「2.3 実験結果」の表にだけ記入してください。
 目的　標準条件と低温条件で起動時間を比較し、設定変更後の起動時間が基準の10.0秒以内かを確認する。
-結果　標準条件は9.8秒、低温条件は10.2秒。各条件で1回ずつ測定した。低温条件のみ基準を超えた。
+結果　実験01（標準条件）の起動時間は9.8秒、実験02（低温条件）は10.2秒。各条件で1回ずつ測定した。低温条件のみ基準を超えた。
 低温条件の備考　起動直後に記録装置の接続を確認した。遅れの原因は特定できていない。
 ```
 
 - Excelの通常表示と印刷プレビューで正本と見比べる。節と本文は書き出しの位置、文字サイズ、段落間隔が対応する。方眼の説明は次のシート行に続き、一文字ずつ縦に並んだり、最終行が欠けたりしない。
 - 結果表は見出し・数値・備考の末尾まで読める。無地の表に青い見出しや縞が増えず、列幅の調整で他の段落が崩れない。
-- 続けて「低温条件の備考に『再測定は未実施。』を追記してください」と頼む。別名のファイルで追記が読め、他の欄は保たれる。新しいチャットで別案件を作り、追記や前回の値が混入しないことも確認する。
+- 続けて「実験02の備考に『再測定は未実施。』を追記してください」と頼む。別名のファイルで追記が読め、他の欄は保たれる。新しいチャットで別案件を作り、追記や前回の値が混入しないことも確認する。
 
 文字幅の推定や印刷画像と、手元のExcelでの表示は異なることがある。「表示未確認」の下書きでは、どの範囲の確認が残ったかを確かめる。
 

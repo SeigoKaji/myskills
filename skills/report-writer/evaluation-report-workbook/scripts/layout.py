@@ -2,10 +2,12 @@
 
 Widths are estimates in Excel character units. Inspect rendered pages as well,
 especially for formulas, number formats, drawings and conditional formatting.
+Set line_pt for an area with a known single-line height in points. No row is resized.
 """
 from copy import copy
-from math import ceil
-from unicodedata import east_asian_width
+from math import ceil, isfinite
+import re
+from unicodedata import east_asian_width, normalize
 
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, MergedCell
 from openpyxl.styles import PatternFill
@@ -36,23 +38,64 @@ def _units(text):
     return sum(2 if east_asian_width(c) in "WFA" else 1 for c in text)
 
 
+def _validate_line_pt(line_pt):
+    if line_pt is not None and (type(line_pt) not in (int, float)
+                                or not isfinite(line_pt) or line_pt <= 0):
+        raise ValueError("line_pt は1行分の高さを正のポイント数で指定")
+
+
+def _line_height(font, line_pt):
+    if line_pt is not None:
+        return line_pt
+    size = font.sz or 11
+    name = normalize("NFKC", font.name or "").lower().replace(" ", "")
+    # Approximate per-line points from Excel AutoFit on three lines at 10/11/12 pt.
+    if name in ("msゴシック", "mspゴシック", "msgothic", "mspgothic",
+                "ms明朝", "msp明朝", "msmincho", "mspmincho"):
+        heights = (12, 13, 14)
+    elif name in ("游ゴシック", "yugothic"):
+        heights = (16.5, 18, 20)
+    elif name in ("メイリオ", "meiryo"):
+        heights = (16, 17.5, 19)
+    elif name in ("meiryoui", "メイリオui"):
+        heights = (13.5, 15, 16)
+    else:
+        return ceil(size * 1.3)
+    nearest = max(10, min(12, round(size)))
+    return ceil(2 * heights[nearest - 10] * size / nearest) / 2
+
+
 def _metrics(cell, width):
     size = cell.font.sz or 11
     scale = size / 11 * (1.1 if cell.font.bold else 1)
     margin = 1 + 3 * cell.alignment.indent
-    return (width - margin) / scale, ceil(size * 1.3), scale, margin
+    return (width - margin) / scale, scale, margin
+
+
+# Keep a measurement together, including a space and a suffix written in
+# kanji, katakana, Latin letters or unit symbols (e.g. 10.2 秒, 25 km/h).
+_QUANTITY = re.compile(
+    r"[+\-−]?\d+(?:[.,，．]\d+)*(?:[eE][+\-]?\d+)?"
+    r"(?:\s*[A-Za-zＡ-Ｚａ-ｚ\u4e00-\u9fffァ-ヺー%％‰℃°µμΩ²³/]+)?"
+)
 
 
 def _cut(text, capacity, next_capacity):
     """Choose a break near the right margin, keeping numbers and Latin words intact."""
     used = 0
-    stop = preferred = middle = 0
+    stop = preferred = middle = quantity_end = 0
     for i, ch in enumerate(text, 1):
         used += _units(ch)
         if used > capacity:
             break
         if i == len(text):
             return i
+        if i > quantity_end:
+            measurement = _QUANTITY.match(text, i - 1)
+            if measurement:
+                quantity_end = measurement.end()
+        if i < quantity_end:
+            continue
         following = text[i]
         if ch in "（「『【〈《([" or following in "、。，．！？：；）」』】〉》)]!?.,:;%％":
             continue
@@ -77,7 +120,8 @@ def _box(ws, area):
     return CellRange(box.coord)
 
 
-def _grid(ws, area, empty):
+def _grid(ws, area, empty, line_pt):
+    _validate_line_pt(line_pt)
     box = _box(ws, area)
     left = box.min_col
     problems = []
@@ -99,7 +143,8 @@ def _grid(ws, area, empty):
             continue
         if start.alignment.horizontal not in (None, "general", "left") or start.alignment.textRotation:
             problems.append(f"{start.coordinate} 横書きの左寄せを確認")
-        capacity, line, _, _ = _metrics(start, width)
+        capacity, _, _ = _metrics(start, width)
+        line = _line_height(start.font, line_pt)
         if _height(ws, row) < line:
             problems.append(f"{start.coordinate} 行高不足（目安 {line} pt）")
         if not empty:
@@ -113,13 +158,13 @@ def _grid(ws, area, empty):
     return starts, width, problems
 
 
-def write_grid(ws, area, text):
+def write_grid(ws, area, text, *, line_pt=None):
     """Write a paragraph into blank pre-styled rows. Fail before writing if it won't fit."""
     if not isinstance(text, str) or not text.strip() or "\n" in text or "\r" in text:
         raise ValueError("改行のない段落を一つ指定")
     if ILLEGAL_CHARACTERS_RE.search(text):
         raise ValueError("Excelのセルに記入できない制御文字を含む")
-    starts, width, problems = _grid(ws, area, empty=True)
+    starts, width, problems = _grid(ws, area, empty=True, line_pt=line_pt)
     if problems:
         raise ValueError("\n".join(problems))
     lines = []
@@ -138,16 +183,17 @@ def write_grid(ws, area, text):
     if text:
         raise ValueError(f"{area} 段落を置ける行が不足")
     for cell, line in zip(starts, lines):
-        align = copy(cell.alignment)
-        align.wrap_text = align.shrink_to_fit = False
-        cell.alignment = align
+        if cell.alignment.wrap_text or cell.alignment.shrink_to_fit:
+            align = copy(cell.alignment)
+            align.wrap_text = align.shrink_to_fit = False
+            cell.alignment = align
         cell.value = line
         cell.data_type = "s"  # Text starting with '=' must not become a formula.
 
 
-def check_grid(ws, area):
+def check_grid(ws, area, *, line_pt=None):
     """Check a rectangular paragraph whose lines start in the same column."""
-    starts, _, problems = _grid(ws, area, empty=False)
+    starts, _, problems = _grid(ws, area, empty=False, line_pt=line_pt)
     if all(c.value is None for c in starts):
         problems.append(f"{area} 本文なし")
     for first, second in zip(starts, starts[1:]):
@@ -179,8 +225,9 @@ def _wrapped_lines(text, capacity):
     return lines
 
 
-def _table_size(cell, width, height, old):
-    capacity, line_height, scale, margin = _metrics(cell, width)
+def _table_size(cell, width, height, old, line_pt):
+    capacity, scale, margin = _metrics(cell, width)
+    line_height = _line_height(cell.font, line_pt)
     # Raw formulas are not the strings Excel will display.
     text = "" if cell.data_type == "f" else str(cell.value)
     parts = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
@@ -200,8 +247,9 @@ def _table_size(cell, width, height, old):
         yield f"行高不足（目安 {required} pt）"
 
 
-def check_table(ws, area, original):
+def check_table(ws, area, original, *, line_pt=None):
     """Check a table against the same coordinates in the original sheet, or None for plain."""
+    _validate_line_pt(line_pt)
     box = _box(ws, area)
     problems = []
     for table in ws.tables.values():
@@ -228,6 +276,6 @@ def check_table(ws, area, original):
         if merged:
             width = sum(_width(ws, i) for i in range(col, merged.max_col + 1))
             height = sum(_height(ws, i) for i in range(row, merged.max_row + 1))
-        for issue in _table_size(cell, width, height, old):
+        for issue in _table_size(cell, width, height, old, line_pt):
             problems.append(f"{cell.coordinate} {issue}")
     return problems

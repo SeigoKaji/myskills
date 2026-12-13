@@ -32,6 +32,7 @@ class GridTests(unittest.TestCase):
         ws["B8"] = "2.2 次節"
         ws["B3"].alignment = Alignment(wrap_text=True, shrink_to_fit=True, vertical="top")
         ws["B3"].font = Font(name="Yu Gothic", size=11, bold=True)
+        ws.row_dimensions[3].height = 18
         text = "速度を10.5km/hにした。測定区間を通過した。"
         layout.write_grid(ws, "B3:K7", text)
         out = reopen(ws)
@@ -45,6 +46,35 @@ class GridTests(unittest.TestCase):
         self.assertEqual(out["B3"].alignment.vertical, "top")
         self.assertEqual(out["B8"].value, "2.2 次節")
         self.assertEqual(out.column_dimensions["B"].width, 2)
+
+    def test_ms_gothic_template_keeps_compact_rows_and_original_style(self):
+        ws = self.ws
+        ws["B3"].font = Font(name="ＭＳ Ｐゴシック", size=11)
+        ws.row_dimensions[3].height = 13.5
+        original_style = ws["B3"].style_id
+        layout.write_grid(ws, "B3:K3", "本文")
+        self.assertEqual(ws["B3"].style_id, original_style)
+        self.assertIsNone(ws["B3"].alignment.wrap_text)
+        layout.write_grid(ws, "B4:K4", "書式なし")
+        self.assertEqual(ws["B4"].style_id, 0)
+        out = reopen(ws)
+        self.assertEqual(out.row_dimensions[3].height, 13.5)
+        self.assertEqual(layout.check_grid(out, "B3:K4"), [])
+
+    def test_grid_line_pt_override_controls_only_the_minimum_height(self):
+        ws = self.ws
+        ws["B3"].font = Font(name="游ゴシック", size=11)
+        ws.row_dimensions[3].height = 16.5
+        for pt in (None, 0, -1, float("nan"), True):
+            with self.assertRaises(ValueError):
+                layout.write_grid(ws, "B3:K3", "本文", line_pt=pt)
+            self.assertIsNone(ws["B3"].value)
+        layout.write_grid(ws, "B3:K3", "本文", line_pt=16.5)
+        out = reopen(ws)
+        self.assertEqual(out.row_dimensions[3].height, 16.5)
+        self.assertTrue(layout.check_grid(out, "B3:K3"))
+        self.assertEqual(layout.check_grid(out, "B3:K3", line_pt=16.5), [])
+        self.assertTrue(layout.check_grid(out, "B3:B3", line_pt=16.5))
 
     def test_overflow_and_obstacles_do_not_partially_write(self):
         ws = self.ws
@@ -99,6 +129,31 @@ class GridTests(unittest.TestCase):
         self.assertGreater(len(ws["D6"].value), len(first))
         self.assertEqual(layout.check_grid(reopen(ws), "D6:AJ7"), [])
 
+    def test_measurements_stay_together_across_grid_rows(self):
+        for value in ("10.2秒", "10.2 ミリ秒", "10.2％", "10.2 %", "10.2 km/h", "１０．２秒"):
+            with self.subTest(value=value):
+                ws = Workbook().active
+                ws.column_dimensions["B"].width = 17  # Effective capacity of 16.
+                text = "測定の結果は" + value + "であった。"
+                layout.write_grid(ws, "B3:B5", text)
+                out = reopen(ws)
+                lines = [out.cell(i, 2).value or "" for i in range(3, 6)]
+                self.assertEqual("".join(lines), text)
+                self.assertEqual(lines[0], "測定の結果は")
+                self.assertTrue(lines[1].startswith(value))
+                self.assertEqual(layout.check_grid(out, "B3:B5"), [])
+
+    def test_quantity_wider_than_grid_does_not_partially_write(self):
+        ws = self.ws
+        ws.column_dimensions["B"].width = 7
+        ws["B3"].alignment = Alignment(wrap_text=True)
+        ws["B6"] = "次節"
+        with self.assertRaises(ValueError):
+            layout.write_grid(ws, "B3:B5", "結果は10.2 ミリ秒")
+        self.assertTrue(all(ws.cell(i, 2).value is None for i in range(3, 6)))
+        self.assertTrue(ws["B3"].alignment.wrap_text)
+        self.assertEqual(ws["B6"].value, "次節")
+
     def test_do_not_stack_one_character_per_row(self):
         ws = self.ws
         ws.column_dimensions["B"].width = 3.5
@@ -115,6 +170,28 @@ class GridTests(unittest.TestCase):
 
 
 class TableTests(unittest.TestCase):
+    def test_three_lines_use_the_font_and_size_unless_measured(self):
+        ws = Workbook().active
+        ws["A1"] = "一\n二\n三"
+        ws["A1"].alignment = Alignment(wrap_text=True)
+        for font, heights in (("ＭＳ ゴシック", (36, 39, 42)), ("MS PMincho", (36, 39, 42)),
+                              ("游ゴシック", (49.5, 54, 60)), ("Yu Gothic", (49.5, 54, 60)),
+                              ("メイリオ", (48, 52.5, 57)), ("Meiryo UI", (40.5, 45, 48))):
+            for size, required in enumerate(heights, 10):
+                with self.subTest(font=font, size=size):
+                    ws["A1"].font = Font(name=font, size=size)
+                    ws.row_dimensions[1].height = required - 0.5
+                    self.assertTrue(layout.check_table(ws, "A1", None))
+                    ws.row_dimensions[1].height = required
+                    self.assertEqual(layout.check_table(ws, "A1", None), [])
+        ws["A1"].font = Font(name="Yu Gothic", size=11)
+        ws.row_dimensions[1].height = 45
+        out = reopen(ws)
+        self.assertTrue(layout.check_table(out, "A1", None))
+        self.assertEqual(layout.check_table(out, "A1", None, line_pt=15), [])
+        self.assertTrue(layout.check_table(out, "A1", None, line_pt=15.5))
+        self.assertEqual(out.row_dimensions[1].height, 45)
+
     def test_merged_width_and_row_height(self):
         ws = Workbook().active
         ws.merge_cells("B2:C2")

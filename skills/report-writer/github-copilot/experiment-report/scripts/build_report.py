@@ -1,0 +1,220 @@
+"""Fill the bundled 11-sheet report from UTF-8 JSON. Run from any directory."""
+
+import argparse
+from copy import copy
+from datetime import date
+from io import BytesIO
+import json
+from math import isfinite
+from pathlib import Path
+
+from openpyxl import load_workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+import layout
+
+
+TEMPLATE = Path(__file__).resolve().parents[1] / "assets/template.xlsx"
+SHEETS = ("表紙", "変更履歴", "要約", "目的", "1.1 ソースコードの構成",
+          "1.2 ソースコードの実行方法", "2.1 実験概要", "2.2 実験条件",
+          "2.3 実験結果", "2.4 考察・結論", "付録")
+SECTIONS = {"要約": 2, "目的": 3, "構成": 4, "実行方法": 5, "実験概要": 6,
+            "考察・結論": 9, "付録": 10}
+AREAS = ("D5:AJ12", "D15:AJ22", "D25:AJ32")
+# Sheet index, first data row, last data row, column types. Only notes may wrap.
+TABLES = {
+    "変更履歴": (1, 3, 12, ("版", "日付", "備考", "変更箇所", "作成者")),
+    "実験条件": (7, 4, 21, ("番号", "項目", "設定値", "単位", "備考")),
+    "実験結果": (8, 4, 21, ("番号", "評価項目", "測定値", "単位", "判定", "備考")),
+}
+
+
+def unique_keys(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"キーの重複: {key}")
+        obj[key] = value
+    return obj
+
+
+def text(value, label):
+    if (not isinstance(value, str) or not value.strip() or len(value) > 32767
+            or any(c in value for c in "\r\n\t") or ILLEGAL_CHARACTERS_RE.search(value)):
+        raise ValueError(f"{label} は改行のない文字列を指定")
+    return value
+
+
+def day(value, label):
+    try:
+        parsed = date.fromisoformat(value)
+        if value != parsed.isoformat() or parsed.year < 1900:
+            raise ValueError
+        return parsed
+    except (TypeError, ValueError):
+        raise ValueError(f"{label} は YYYY-MM-DD で指定") from None
+
+
+def put(cell, value):
+    cell.value = value
+    if isinstance(value, str):
+        cell.data_type = "s"  # Treat leading '=' and Excel error literals as text.
+
+
+def cover(ws, data):
+    title = text(data.get("報告書名"), "報告書名")
+    end = layout._cut(title, 40, 40)
+    if not end or layout._units(title[end:]) > 40:
+        raise ValueError("報告書名が表紙の2行に収まらない。全角40字以内を目安に短くする")
+    put(ws["M9"], title[:end])
+    if end < len(title):
+        ws["M10"].font = copy(ws["M9"].font)
+        ws["M10"].alignment = copy(ws["M9"].alignment)
+        ws.row_dimensions[10].height = ws.row_dimensions[9].height
+        put(ws["M10"], title[end:])
+    version = data.get("版")
+    if version is not None and layout._units(text(version, "版")) > 40:
+        raise ValueError("版が表紙の幅を超えている")
+    put(ws["M14"], f"ver. {version}" if version is not None else None)
+    updated = data.get("更新日")
+    put(ws["M16"], f"Last update: {day(updated, '更新日'):%Y/%m/%d}" if updated is not None else None)
+
+
+def table_value(kind, value, label):
+    if kind == "日付":
+        return day(value, label)
+    if kind == "番号" and type(value) is int:
+        return str(value)
+    if kind in ("測定値", "設定値") and type(value) in (float, int):
+        if not isfinite(value) or float(format(value, ".15g")) != value:
+            raise ValueError(f"{label} はExcelに保存可能な有効数字15桁以内の数値を指定")
+        return value
+    if kind == "測定値":
+        raise ValueError(f"{label} の測定値は数値または null を指定。単位は別の列に書く")
+    return text(value, label)
+
+
+def fill_table(ws, rows, first, last, kinds, missing):
+    if not isinstance(rows, list):
+        raise ValueError(f"{ws.title} は行の配列を指定")
+    limit = last if ws.title == "変更履歴" else 1_048_576
+    end = first + len(rows) - 1
+    if end > limit:
+        raise ValueError(f"{ws.title} は最大{limit - first + 1}行")
+    # Extend only the two detail tables, before any note wraps or changes height.
+    for i in range(last + 1, end + 1):
+        ws.row_dimensions[i].height = layout._height(ws, last)
+        for j in range(1, len(kinds) + 1):
+            ws.cell(i, j)._style = copy(ws.cell(last, j)._style)
+    for i, row in enumerate(rows, first):
+        if not isinstance(row, list) or len(row) != len(kinds):
+            raise ValueError(f"{ws.title} の{i}行目は{len(kinds)}列の配列を指定")
+        for j, (kind, value) in enumerate(zip(kinds, row), 1):
+            cell = ws.cell(i, j)
+            label = f"{ws.title}!{cell.coordinate}"
+            if cell.value is not None:
+                raise ValueError(f"{label} は記入済み。同梱の空様式を使用する")
+            if value is None:
+                missing.append(label)
+                continue
+            put(cell, table_value(kind, value, label))
+            if kind == "備考":
+                capacity = layout._metrics(cell, layout._width(ws, j))[0]
+                if layout._units(value) > capacity:
+                    align = copy(cell.alignment)
+                    align.wrap_text = True
+                    cell.alignment = align
+                    height = 21 * layout._wrapped_lines(value, capacity * 0.9) + 4
+                    if height > 409:
+                        raise ValueError(f"{label} が長すぎる。要点だけにし、詳細を付録に移す")
+                    ws.row_dimensions[i].height = max(layout._height(ws, i), height)
+
+    # Preserve the template's normal settings. Let tall tables flow onto further
+    # A4 pages, without shrinking the type or printing pages of blank rows.
+    printable = 297 * 72 / 25.4 - (ws.page_margins.top + ws.page_margins.bottom) * 72
+    if end > last or sum(layout._height(ws, i) for i in range(1, last + 1)) > printable:
+        ws.page_setup.fitToHeight = 0
+        ws.print_title_rows = f"1:{first - 1}"
+        ws.print_area = f"A1:{chr(64 + len(kinds))}{end}"
+
+
+def build(data):
+    if not isinstance(data, dict):
+        raise ValueError("入力はJSONオブジェクトを指定")
+    keys = ["報告書名", "版", "更新日", *SECTIONS, *TABLES]
+    unknown = data.keys() - set(keys)
+    if unknown:
+        raise ValueError(f"未対応のキー: {', '.join(sorted(unknown))}")
+    original = load_workbook(TEMPLATE, rich_text=True)
+    book = load_workbook(TEMPLATE, rich_text=True)
+    if tuple(book.sheetnames) != SHEETS or book["表紙"]["M9"].value != "［報告書名］":
+        raise ValueError("同梱の11シートの空様式を使用する")
+    cover(book["表紙"], data)
+    missing = [key for key in keys if data.get(key) is None]
+    paragraphs = []
+    for key, index in SECTIONS.items():
+        parts = data.get(key)
+        if parts is None:
+            continue
+        if not isinstance(parts, list) or len(parts) != len(AREAS):
+            raise ValueError(f"{key} は小見出し順の3要素の配列を指定")
+        sheet = SHEETS[index]
+        for n, (part, area) in enumerate(zip(parts, AREAS), 1):
+            if part is None:
+                missing.append(f"{key}の{n}欄目")
+                continue
+            try:
+                layout.write_grid(book[sheet], area, text(part, "本文"))
+            except ValueError as exc:
+                raise ValueError(f"{key}の{n}欄目 ({sheet}!{area}): {exc}") from exc
+            paragraphs.append((sheet, area, part))
+    book.iso_dates = True  # Keep dates as dates for the saved-width check.
+    for key, (index, first, last, kinds) in TABLES.items():
+        if data.get(key) is not None:
+            if not data[key]:
+                missing.append(key)
+            fill_table(book[SHEETS[index]], data[key], first, last, kinds, missing)
+
+    # Do not publish a partial workbook on an invalid or overflowing input.
+    buffer = BytesIO()
+    book.save(buffer)
+    buffer.seek(0)
+    saved = load_workbook(buffer, rich_text=True)
+    for name, area, part in paragraphs:
+        ws = saved[name]
+        issues = layout.check_grid(ws, area)
+        if "".join(row[0].value or "" for row in ws[area]) != part:
+            issues.append("保存した本文が入力と異なる")
+        if issues:
+            raise ValueError(f"{name}!{area}: {'、'.join(issues)}")
+    for key, (index, first, last, kinds) in TABLES.items():
+        name = SHEETS[index]
+        last = max(last, first + len(data.get(key) or []) - 1)
+        area = f"A{first}:{chr(64 + len(kinds))}{last}"
+        issues = layout.check_table(saved[name], area, original[name])
+        if issues:
+            raise ValueError(f"{name}: {'、'.join(issues)}")
+    return buffer.getvalue(), missing
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("json_file", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    try:
+        if args.output.suffix.lower() != ".xlsx" or args.output.exists():
+            raise ValueError("出力には未使用の .xlsx ファイル名を指定")
+        data = json.loads(args.json_file.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys)
+        content, missing = build(data)
+        with args.output.open("xb") as stream:
+            stream.write(content)
+    except (OSError, ValueError, OverflowError) as exc:
+        parser.exit(1, f"作成できませんでした。{exc}\n")
+    print(f"下書き: {args.output}（印刷表示は別途確認）")
+    if missing:
+        print("未記入: " + "、".join(missing))
+
+
+if __name__ == "__main__":
+    main()
