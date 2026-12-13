@@ -3,9 +3,9 @@
 import argparse
 from copy import copy
 from datetime import date
+from decimal import Decimal, InvalidOperation
 from io import BytesIO
 import json
-from math import isfinite
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -85,10 +85,15 @@ def table_value(kind, value, label):
         return day(value, label)
     if kind == "番号" and type(value) is int:
         return str(value)
-    if kind in ("測定値", "設定値") and type(value) in (float, int):
-        if not isfinite(value) or float(format(value, ".15g")) != value:
+    if kind in ("測定値", "設定値") and type(value) in (Decimal, float, int):
+        # Compare the original JSON number to Excel's 15-digit representation.
+        # Nonzero input cells also have a narrower range than formula results.
+        exact = Decimal(str(value))
+        if (not exact.is_finite()
+                or (exact and not Decimal("2.2251e-308") <= exact.copy_abs() <= Decimal("9.99999999999999e307"))
+                or Decimal(format(float(exact), ".15g")) != exact):
             raise ValueError(f"{label} はExcelに保存可能な有効数字15桁以内の数値を指定")
-        return value
+        return value if type(value) is int else float(exact)
     if kind == "測定値":
         raise ValueError(f"{label} の測定値は数値または null を指定。単位は別の列に書く")
     return text(value, label)
@@ -205,10 +210,13 @@ def main():
     try:
         if args.output.suffix.lower() != ".xlsx" or args.output.exists():
             raise ValueError("出力には未使用の .xlsx ファイル名を指定")
-        data = json.loads(args.json_file.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys)
+        data = json.loads(args.json_file.read_text(encoding="utf-8-sig"),
+                          parse_float=Decimal, object_pairs_hook=unique_keys)
         content, missing = build(data)
         with args.output.open("xb") as stream:
             stream.write(content)
+    except InvalidOperation:
+        parser.exit(1, "作成できませんでした。JSONの数値の指数が範囲外です。\n")
     except (OSError, ValueError, OverflowError) as exc:
         parser.exit(1, f"作成できませんでした。{exc}\n")
     print(f"下書き: {args.output}（印刷表示は別途確認）")

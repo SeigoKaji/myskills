@@ -22,6 +22,6 @@ python .github/skills/experiment-report/scripts/build_report.py report.json repo
 python .github/skills/experiment-report/scripts/render_workbook.py report.xlsx preview-report
 ```
 
-ブックを開き直し、件数、単位、判定、出典と「未記入」の欄を照合する。全ての印刷画像 `preview-report/page-*.png` を開き、文字切れ、段落の間隔、表の幅、改ページ、続きの見出しと最終行を確認する。修正は入力のコピーに反映し、数値を勝手に丸めない。再生成後は変更箇所と影響するページを再検査する。
+ブックを開き直し、件数、単位、判定、出典と「未記入」の欄を照合する。全ての印刷画像 `preview-report/page-*.png` を開き、文字切れ、段落の間隔、表の幅、改ページ、続きの見出しと最終行を確認する。修正は入力のコピーに反映し、実測値と指定精度を保つ。再生成後は変更箇所と影響するページを再検査する。
 
 返答は Excel ファイル、主要な結果と根拠箇所、未確認事項に絞る。ログや JSON 全文は繰り返さない。印刷画像だけ確認できなければ「表示未確認」と明記する。根拠のない欄は保留し、他の欄を仕上げる。生成や文字切れの解消ができないときは、完成扱いにせず、原因と確認済みの内容を返す。

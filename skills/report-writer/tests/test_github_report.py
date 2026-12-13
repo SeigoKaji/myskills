@@ -33,7 +33,10 @@ class ReportTests(unittest.TestCase):
         self.output = self.folder / "実験 下書き.xlsx"
 
     def run_report(self, data):
-        self.request.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8-sig")
+        return self.run_json(json.dumps(data, ensure_ascii=False))
+
+    def run_json(self, raw):
+        self.request.write_text(raw, encoding="utf-8-sig")
         return subprocess.run([sys.executable, "-B", "-X", "utf8", self.script, self.request, self.output],
                               cwd=self.folder, capture_output=True, encoding="utf-8")
 
@@ -117,6 +120,26 @@ class ReportTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(diagnostic, result.stderr)
                 self.assertFalse(self.output.exists())
+
+    def test_unrepresentable_numbers_fail_before_float_rounding(self):
+        # A Python float or json.dumps would lose the distinguishing digits.
+        for number in ("1.0000000000000001", "1e-400", "-1e-310", "1e308", "1e400"):
+            with self.subTest(number=number):
+                result = self.run_json('{"報告書名":"精度試験","実験結果":[[1,"距離",'
+                                       + number + ',"m",null,null]]}')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("2.3 実験結果!C4", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse(self.output.exists())
+
+    def test_preserve_decimal_values_integer_ids_and_exact_zero(self):
+        result = self.run_json('{"報告書名":"精度試験","実験条件":[[42,"係数",-1.25e-1,null,null]],'
+                               '"実験結果":[[42,"距離",0.0000000000000000,"m",null,null]]}')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        book = load_workbook(self.output)
+        self.assertEqual(book["2.2 実験条件"]["A4"].value, "42")
+        self.assertEqual(book["2.2 実験条件"]["C4"].value, -0.125)
+        self.assertEqual(book["2.3 実験結果"]["C4"].value, 0)
 
     def test_do_not_overwrite_existing_output(self):
         self.output.write_bytes(b"existing")
