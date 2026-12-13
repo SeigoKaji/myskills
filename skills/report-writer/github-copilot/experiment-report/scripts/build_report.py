@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 from io import BytesIO
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from openpyxl import load_workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
@@ -154,7 +155,7 @@ def paragraph(ws, area, value, label, paragraphs, missing):
     paragraphs.append((ws.title, area, value))
 
 
-def add_experiments(book, experiments, source_dir, paragraphs, missing):
+def add_experiments(book, experiments, source_dir, paragraphs, missing, gif_assets):
     if not isinstance(experiments, list):
         raise ValueError("実験別 は実験ごとの配列を指定")
     fields = ("目的", "方法", "結果", "考察", "根拠")
@@ -230,7 +231,7 @@ def add_experiments(book, experiments, source_dir, paragraphs, missing):
                 raise ValueError(f"{number} の図に必要な入力JSONのフォルダーが未指定")
             try:
                 from figures import add_figures
-                add_figures(book, prefix, number, figures, source_dir)
+                add_figures(book, prefix, number, figures, source_dir, gif_assets)
             except ImportError as exc:
                 raise ValueError(f"{number} の図に必要なモジュールがない: {exc}") from exc
             except ValueError as exc:
@@ -239,7 +240,7 @@ def add_experiments(book, experiments, source_dir, paragraphs, missing):
         book.move_sheet("付録", offset=len(book.sheetnames) - len(SHEETS))
 
 
-def build(data, source_dir=None):
+def build(data, source_dir=None, gif_assets=None):
     if not isinstance(data, dict):
         raise ValueError("入力はJSONオブジェクトを指定")
     keys = ["報告書名", "版", "更新日", *SECTIONS, *TABLES]
@@ -253,7 +254,7 @@ def build(data, source_dir=None):
     cover(book["表紙"], data)
     missing = [key for key in keys if data.get(key) is None]
     paragraphs = []
-    add_experiments(book, data.get("実験別", []), source_dir, paragraphs, missing)
+    add_experiments(book, data.get("実験別", []), source_dir, paragraphs, missing, gif_assets)
     for key, index in SECTIONS.items():
         parts = data.get(key)
         if parts is None:
@@ -273,8 +274,11 @@ def build(data, source_dir=None):
     # Do not publish a partial workbook on an invalid or overflowing input.
     buffer = BytesIO()
     book.save(buffer)
-    buffer.seek(0)
-    saved = load_workbook(buffer, rich_text=True)
+    content = buffer.getvalue()
+    if gif_assets:
+        from figures import link_gifs
+        content = link_gifs(content, gif_assets)
+    saved = load_workbook(BytesIO(content), rich_text=True)
     if saved.sheetnames != book.sheetnames or saved.sheetnames[-1] != "付録":
         raise ValueError("保存後のシート構成を確認できない")
     expected = sum(len(item.get("図", [])) for item in data.get("実験別", []))
@@ -294,22 +298,51 @@ def build(data, source_dir=None):
         issues = layout.check_table(saved[name], area, original[name])
         if issues:
             raise ValueError(f"{name}: {'、'.join(issues)}")
-    return buffer.getvalue(), missing
+    return content, missing
+
+
+def new_folder(folder):
+    if folder.exists() or folder.is_symlink() or not folder.parent.is_dir():
+        raise ValueError(f"--bundle は既存のフォルダーの下に新規フォルダーを指定: {folder}")
+
+
+def write_bundle(output, content, gif_assets):
+    # Publish the whole directory on the destination filesystem, never a
+    # workbook whose linked files are still being copied.
+    folder = output.parent
+    with TemporaryDirectory(dir=folder.parent) as tmp:
+        staged = Path(tmp) / "report"
+        staged.mkdir()
+        (staged / output.name).write_bytes(content)
+        if gif_assets:
+            assets = staged / "assets"
+            assets.mkdir()
+            for name, data in gif_assets.items():
+                (assets / name).write_bytes(data)
+        new_folder(folder)
+        staged.rename(folder)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("json_file", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--bundle", action="store_true", help="新規フォルダーに報告書と使用したGIFをまとめる")
     args = parser.parse_args()
     try:
         if args.output.suffix.lower() != ".xlsx" or args.output.exists():
             raise ValueError("出力には未使用の .xlsx ファイル名を指定")
+        if args.bundle:
+            new_folder(args.output.parent)
         data = json.loads(args.json_file.read_text(encoding="utf-8-sig"),
                           parse_float=Decimal, object_pairs_hook=unique_keys)
-        content, missing = build(data, args.json_file.resolve().parent)
-        with args.output.open("xb") as stream:
-            stream.write(content)
+        gif_assets = {} if args.bundle else None
+        content, missing = build(data, args.json_file.resolve().parent, gif_assets)
+        if args.bundle:
+            write_bundle(args.output, content, gif_assets)
+        else:
+            with args.output.open("xb") as stream:
+                stream.write(content)
     except InvalidOperation:
         parser.exit(1, "作成できませんでした。JSONの数値の指数が範囲外です。\n")
     except (OSError, ValueError, OverflowError) as exc:

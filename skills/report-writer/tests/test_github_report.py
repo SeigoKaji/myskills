@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from xml.etree import ElementTree
+from zipfile import ZipFile
 
 from openpyxl import load_workbook
 from PIL import Image
@@ -37,12 +39,12 @@ class ReportTests(unittest.TestCase):
         self.request = self.folder / "実験記録.json"
         self.output = self.folder / "実験 下書き.xlsx"
 
-    def run_report(self, data):
-        return self.run_json(json.dumps(data, ensure_ascii=False))
+    def run_report(self, data, *options):
+        return self.run_json(json.dumps(data, ensure_ascii=False), *options)
 
-    def run_json(self, raw):
+    def run_json(self, raw, *options):
         self.request.write_text(raw, encoding="utf-8-sig")
-        return subprocess.run([sys.executable, "-B", "-X", "utf8", self.script, self.request, self.output],
+        return subprocess.run([sys.executable, "-B", "-X", "utf8", self.script, self.request, self.output, *options],
                               cwd=self.folder, capture_output=True, encoding="utf-8")
 
     def test_fill_copy_with_gif_observation_reward_and_missing_measurement(self):
@@ -171,9 +173,12 @@ class ReportTests(unittest.TestCase):
             self.assertEqual("".join(row[0].value for row in ws[f"D{start}:D{start + 4}"]), body)
         self.assertEqual(ws.max_row, 33)
 
-    def test_figure_is_relative_to_json_and_follows_its_experiment(self):
+    def install_figures(self):
         shutil.copyfile(ROOT / "github-copilot/experiment-report/scripts/figures.py",
                         self.script.with_name("figures.py"))
+
+    def test_figure_is_relative_to_json_and_follows_its_experiment(self):
+        self.install_figures()
         self.request = self.folder / "input/report.json"
         directory = self.request.parent / "figures"
         directory.mkdir(parents=True)
@@ -193,6 +198,69 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(book.sheetnames[-4:], ["3.1 実験別", "3.1 図 1", "3.2 実験別", "付録"])
         self.assertEqual(len(book["3.1 図 1"]._images), 1)
         self.assertEqual(book["3.1 図 1"]["D5"].value, figure["説明"])
+
+    def test_animated_assets_still_open_after_moving_bundle(self):
+        self.install_figures()
+        self.request = self.folder / "work/report.json"
+        media = self.request.parent / "media"
+        media.mkdir(parents=True)
+        original = media / "run.gif"
+        Image.new("RGB", (50, 30), "green").save(
+            original, save_all=True, append_images=[Image.new("RGB", (50, 30), "red")])
+        before = original.read_bytes()
+        Image.new("RGB", (50, 30), "yellow").save(media / "unused.gif")
+        first = {"GIF": "media/run.gif", "フレーム": 0, "説明": "試験開始"}
+        second = {**first, "フレーム": 1, "説明": "試験終了"}
+        report = {"報告書名": "動作確認", "実験別": [
+            {**DETAIL, "図": [first]}, {**DETAIL, "番号": "E02", "図": [second]}
+        ]}
+        rejected = self.run_report(report)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn("--bundle", rejected.stderr)
+        self.assertFalse(self.output.exists())
+        self.output = self.folder / "成果物/実験.xlsx"
+        second["フレーム"] = 999
+        rejected = self.run_report(report, "--bundle")
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertFalse(self.output.parent.exists())
+        second["フレーム"] = 1
+        result = self.run_report(report, "--bundle")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(original.read_bytes(), before)
+        moved = self.folder / "移動先"
+        self.output.parent.rename(moved)
+        target = "assets/clip-001.gif"
+        self.assertCountEqual([p.relative_to(moved).as_posix() for p in moved.rglob("*") if p.is_file()],
+                              ["実験.xlsx", target])
+        path = moved / "実験.xlsx"
+        book = load_workbook(path)
+        self.assertEqual(book.sheetnames[-1], "付録")
+        for name in ("3.1 図 1", "3.2 図 1"):
+            self.assertEqual(len(book[name]._images), 1)
+            link = book[name]["C4"].hyperlink.target
+            self.assertEqual(link, target)
+            self.assertEqual((moved / link).read_bytes(), before)
+        with ZipFile(path) as archive:
+            links = [rel.get("Target") for part in archive.namelist()
+                     if part.startswith("xl/drawings/_rels/") and part.endswith(".rels")
+                     for rel in ElementTree.fromstring(archive.read(part))
+                     if rel.get("Type").endswith("/hyperlink")]
+            self.assertEqual(links, [target, target])
+
+    def test_bundle_requires_new_folder_and_omits_unused_assets(self):
+        data = {"報告書名": "本文のみ"}
+        self.output = self.folder / "未作成/報告書/本文.xlsx"
+        self.assertNotEqual(self.run_report(data, "--bundle").returncode, 0)
+        self.assertFalse((self.folder / "未作成").exists())
+        self.output = self.folder / "既存/本文.xlsx"
+        self.output.parent.mkdir()
+        self.assertNotEqual(self.run_report(data, "--bundle").returncode, 0)
+        self.assertFalse(self.output.exists())
+        self.output = self.folder / "新規/本文.xlsx"
+        result = self.run_report(data, "--bundle")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(list(self.output.parent.iterdir()), [self.output])
+        self.assertEqual(load_workbook(self.output)["表紙"]["M9"].value, "本文のみ")
 
     def test_reject_wrong_experiment_keys_duplicates_and_overflow(self):
         cases = [

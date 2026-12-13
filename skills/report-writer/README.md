@@ -25,15 +25,27 @@
 GitHub CopilotでGPT-6 Lunaを使う場合は利用者がモデルを選ぶ。対象、資料のパス、成功条件の参照先、出力名を案件に合わせて指定する。
 
 ```text
-experiment-report で runs/E01 と runs/E02 を比較し、Excel報告書を evaluation.xlsx に新規作成してください。
+experiment-report で runs/E01 と runs/E02 を比較し、Excel報告書を 成果物/報告書.xlsx に新規作成してください。
 成功条件は docs/evaluation.md の「到達基準」です。各実験のログ・結果表・GIFと src/reward.py を照合してください。
 全体の集計と実験ごとの目的・方法・結果・考察を記し、報酬の式は図で示してください。根拠と未確認事項も添えてください。
-実験コードは実行しないでください。
+採用したGIFはサムネイルから開けるよう報告書と一緒にまとめてください。実験コードは実行しないでください。
 ```
 
-Copilotが資料を照合し、[実験別の分析記録](./github-copilot/experiment-report/references/stages.md)を `.report-work/` に残す。実験を追加したときは、同じ作業フォルダーを使い、追加分と資料が変わった実験を指定する。記録と資料の対応を確かめた上で、変更のない分析を再利用できる。
+Copilotが資料を照合し、[実験別の分析記録](./github-copilot/experiment-report/references/stages.md)を `.report-work/` に残す。実験を追加したときは、同じ作業フォルダーを使い、追加分と資料が変わった実験を指定する。記録と資料の対応を確かめた上で、変更のない分析を再利用できる。作業記録をGitで管理しない場合は、利用先の `.gitignore` に `.report-work/` を加える。導入時に自動では追記されない。
 
 利用者がJSONを用意する必要はない。Copilotが[入力形式](./github-copilot/experiment-report/references/input.md)に沿って条件・測定値・根拠をまとめ、スクリプトがGIFのフレーム抽出、図の配置、同梱の空様式への記入、文字の収まりの検査を担う。この分担と依頼例は、OpenAIの[GPT-6 ファミリーのモデルガイド第2章](https://openai.com/ja-JP/index/practical-guide-building-gpt-6/)と[モデル選択ガイド](https://developers.openai.com/api/docs/guides/model-selection)を参考にした。
+
+### Excelと採用したGIFを一緒に渡す
+
+上の例では `成果物/` に報告書と `assets/` ができる。`assets/` に入るのは図に採用したGIFだけで、同じ内容は1ファイルにまとめる。作業記録や実験を再現するためのファイルは含めない。
+
+相対リンクを保つため、`成果物/` をフォルダーごと移動する。ZIPで渡すときは全体を展開してからExcelを開く。サムネイルか「GIFを開く」を選ぶと、受け手の環境でGIFに対応するアプリが開く。リンクが使えない場合は `assets/` 内のGIFを直接開く。
+
+組み立て済みの入力から作り直す場合は、出力先に未作成のフォルダーを指定する。下の例では `成果物/` を事前に作らずに実行する。
+
+```sh
+python .github/skills/experiment-report/scripts/build_report.py .report-work/v1/report.json 成果物/報告書.xlsx --bundle
+```
 
 ### 採用した実験の再現に必要なファイルを選ぶ
 

@@ -1,6 +1,7 @@
 """Check per-experiment records and assemble a new report package without running experiments."""
 
 import argparse
+from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation
 import hashlib
 import json
@@ -96,6 +97,15 @@ def fingerprint(sources, cache):
     return digest.hexdigest()
 
 
+@contextmanager
+def checked_image(path, info):
+    with path.open("rb") as source:
+        opened = os.fstat(source.fileno())
+        if not os.path.samestat(info, opened) or opened.st_nlink != 1:
+            raise ValueError("画像を開く前にファイルが変わりました")
+        yield source
+
+
 def png(work, name, target=None):
     from figures import png_path
     from PIL import Image
@@ -103,12 +113,8 @@ def png(work, name, target=None):
         path, info = png_path(work, name)
         if target is None:
             return
-        with path.open("rb") as source:
-            opened = os.fstat(source.fileno())
-            if not os.path.samestat(info, opened) or opened.st_nlink != 1:
-                raise ValueError("画像を開く前にファイルが変わりました")
-            with target.open("xb") as destination:
-                shutil.copyfileobj(source, destination)
+        with checked_image(path, info) as source, target.open("xb") as destination:
+            shutil.copyfileobj(source, destination)
         with Image.open(target, formats=["PNG"]) as image:
             if image.n_frames != 1:
                 raise ValueError("静止画を指定")
@@ -117,7 +123,31 @@ def png(work, name, target=None):
         raise ValueError(f"画像 {name} を確認できません: {exc}") from exc
 
 
-def validate(record, number, work):
+def stage_gifs(gifs, folder=None):
+    """Validate selected frames against the fingerprinted bytes. Copy each source once."""
+    if not gifs:
+        return
+    from figures import gif_frame
+    for index, (path, (info, expected, references)) in enumerate(gifs.items(), 1):
+        try:
+            with checked_image(path, info) as source:
+                data = source.read()
+            if hashlib.sha256(data).digest() != expected:
+                raise ValueError("資料指紋の計算後にGIFが変わりました")
+            for frame in sorted({item["フレーム"] for item in references}):
+                gif_frame(data, frame).close()
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"GIF {path}: {exc}") from exc
+        if folder is not None:
+            target = folder / "media" / f"{index:04}.gif"
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(data)
+            for item in references:
+                item["GIF"] = target.relative_to(folder).as_posix()
+
+
+def validate(record, entry, work, cache, gifs):
+    number = entry["番号"]
     fields(record, ("番号", "資料指紋", "表題", *SECTIONS, *TABLES), number, ("図",))
     text(record["表題"], "表題")
     for key in SECTIONS:
@@ -138,6 +168,23 @@ def validate(record, number, work):
     if not isinstance(record.get("図", []), list):
         raise ValueError("図には配列を指定")
     for figure in record.get("図", []):
+        if isinstance(figure, dict) and "GIF" in figure:
+            from figures import gif_path
+            fields(figure, ("GIF", "フレーム", "説明"), "GIF")
+            text(figure["説明"], "図の説明")
+            name = text(figure["GIF"], "GIF")
+            frame = figure["フレーム"]
+            if type(frame) is not int or frame < 0:
+                raise ValueError("GIFのフレームは0始まりの整数で指定")
+            if name not in entry["資料"]:
+                raise ValueError(f"GIFがこの実験の資料にありません: {name}")
+            try:
+                path, info = gif_path(Path.cwd(), name)
+            except (OSError, ValueError) as exc:
+                raise ValueError(f"GIF {name} を確認できません: {exc}") from exc
+            _, _, references = gifs.setdefault(path, (info, cache.get(path), []))
+            references.append(figure)
+            continue
         kind = "画像" if isinstance(figure, dict) and "画像" in figure else "数式"
         fields(figure, (kind, "説明"), "図")
         text(figure["説明"], "図の説明")
@@ -157,6 +204,7 @@ def inspect_plan(plan_path, keep_records):
     seen = set()
     cache = {}
     items = []
+    gifs = {}
     for entry in plan["実験"]:
         fields(entry, ("番号", "記録", "資料"), "実験")
         number = text(entry["番号"], "番号")
@@ -175,12 +223,12 @@ def inspect_plan(plan_path, keep_records):
                     raise ValueError(f"記録の番号が異なります: {path}")
                 state = "変更"
                 if record.get("資料指紋") == stamp:
-                    validate(record, number, work)
+                    validate(record, entry, work, cache, gifs)
                     state = "再利用"
         except (OSError, ValueError) as exc:
             raise ValueError(f"{number}: {exc}") from exc
         items.append((entry, state, stamp, record if keep_records else None))
-    return common, items
+    return common, items, gifs
 
 
 def write_analysis(folder, index, work, entry, record):
@@ -191,7 +239,9 @@ def write_analysis(folder, index, work, entry, record):
         paragraphs.append(f"## {key}（{len(record[key])}件）\n\n"
                           f"[report.json](../report.json) の「{key}」で、先頭列が「{record['番号']}」の行を参照。")
     for n, figure in enumerate(record.get("図", []), 1):
-        if "画像" in figure:
+        if "GIF" in figure:
+            content = f"[GIFを開く](../{figure['GIF']})　フレーム {figure['フレーム']}（0始まり）"
+        elif "画像" in figure:
             target = folder / "figures" / f"{index:04}-{n:02}.png"
             target.parent.mkdir(exist_ok=True)
             png(work, figure["画像"], target)
@@ -206,7 +256,7 @@ def write_analysis(folder, index, work, entry, record):
     path.write_text("\n\n".join(paragraphs) + "\n", encoding="utf-8")
 
 
-def assemble(work, common, items, output):
+def assemble(work, common, items, gifs, output):
     if output.exists() or output.is_symlink():
         raise ValueError(f"出力先には未使用のフォルダー名を指定: {output}")
     pending = [f"{e['番号']} {s}" for e, s, _, _ in items if s != "再利用"]
@@ -220,6 +270,7 @@ def assemble(work, common, items, output):
     with TemporaryDirectory(dir=output.parent) as temp:
         folder = Path(temp) / "staged"
         (folder / "analysis").mkdir(parents=True)
+        stage_gifs(gifs, folder)
         for index, (entry, _, _, record) in enumerate(items, 1):
             try:
                 write_analysis(folder, index, work, entry, record)
@@ -244,12 +295,13 @@ def main():
     args = parser.parse_args()
     try:
         plan = args.plan.resolve()
-        common, items = inspect_plan(plan, keep_records=args.action == "assemble")
+        common, items, gifs = inspect_plan(plan, keep_records=args.action == "assemble")
         if args.action == "status":
+            stage_gifs(gifs)
             for entry, state, stamp, _ in items:
                 print(entry["番号"], state, stamp, entry["記録"], sep="\t")
         else:
-            assemble(plan.parent, common, items, args.output)
+            assemble(plan.parent, common, items, gifs, args.output)
             print(args.output / "report.json")
     except (OSError, ValueError, OverflowError, RuntimeError, ImportError) as exc:
         parser.exit(1, f"処理できませんでした。{exc}\n")

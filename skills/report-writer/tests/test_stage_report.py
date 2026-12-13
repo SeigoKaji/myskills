@@ -124,6 +124,62 @@ class StageTests(unittest.TestCase):
         self.assertIn("未使用", self.run_stage("assemble", success=False))
         self.assertTrue(all(p.read_bytes() == original for p, original in originals.items()))
 
+    def test_stage_only_selected_gifs_once_and_keep_per_experiment_frames(self):
+        for name in ("a/run.gif", "b/run.gif", "other.gif"):
+            path = self.repo / name
+            path.parent.mkdir(exist_ok=True)
+            first = Image.new("RGB", (4, 3), "red" if name.startswith("a/") else "blue")
+            first.save(path, save_all=True, append_images=[Image.new("RGB", (4, 3), "green")])
+        self.entries[0]["資料"].extend(["a/run.gif", "other.gif"])
+        self.entries[1]["資料"].extend(["a/run.gif", "b/run.gif"])
+        write(self.plan, self.data)
+        records = self.prepare()
+        records[0]["図"] = [{"GIF": "a/run.gif", "フレーム": 0, "説明": "開始時"}]
+        records[1]["図"] = [{"GIF": name, "フレーム": 1, "説明": "終了時"}
+                            for name in ("a/run.gif", "b/run.gif")]
+        for entry, record in zip(self.entries, records):
+            write(self.work / entry["記録"], record)
+        self.assertEqual([row[1] for row in self.status()], ["再利用", "再利用"])
+        self.assertFalse(self.output.exists())
+        self.run_stage("assemble")
+        report = json.loads((self.output / "report.json").read_text(encoding="utf-8"))
+        figures = [f for item in report["実験別"] for f in item["図"]]
+        self.assertEqual([f["フレーム"] for f in figures], [0, 1, 1])
+        self.assertEqual([f["GIF"] for f in figures],
+                         ["media/0001.gif", "media/0001.gif", "media/0002.gif"])
+        self.assertEqual(len(list(self.output.rglob("*.gif"))), 2)
+        for i, name in enumerate(("a/run.gif", "b/run.gif"), 1):
+            self.assertEqual((self.output / f"media/{i:04}.gif").read_bytes(),
+                             (self.repo / name).read_bytes())
+        log = (self.output / "analysis/0002.md").read_text(encoding="utf-8")
+        for item in ("../media/0001.gif", "../media/0002.gif", "フレーム 1", "終了時"):
+            self.assertIn(item, log)
+        (self.repo / "b/run.gif").write_bytes(b"updated")
+        self.assertEqual([row[1] for row in self.status()], ["再利用", "変更"])
+
+    def test_reject_unlisted_fake_linked_or_out_of_range_gif(self):
+        image = Image.new("RGB", (2, 2), "red")
+        image.save(self.repo / "single.gif")
+        image.save(self.repo / "fake.gif", format="PNG")
+        image.save(self.repo / "other.gif")
+        (self.repo / "linked.gif").hardlink_to(self.repo / "other.gif")
+        image.save(self.repo / "unlisted.gif")
+        self.entries[0]["資料"].extend(["single.gif", "fake.gif", "linked.gif"])
+        self.entries[1]["資料"].append("unlisted.gif")
+        write(self.plan, self.data)
+        record, _ = self.prepare()
+        for name, frame in (("single.gif", 1), ("single.gif", True), ("single.gif", -1),
+                            ("single.gif", 0.5), ("single.gif", None), ("fake.gif", 0),
+                            ("linked.gif", 0), ("unlisted.gif", 0), ("../outside.gif", 0)):
+            with self.subTest(gif=name, frame=frame):
+                record["図"] = [{"GIF": name, "説明": "対象"}]
+                if frame is not None:
+                    record["図"][0]["フレーム"] = frame
+                write(self.work / self.entries[0]["記録"], record)
+                error = self.run_stage("assemble", success=False)
+                self.assertTrue("GIF" in error or "フレーム" in error, error)
+                self.assertFalse(self.output.exists())
+
     def test_reject_missing_duplicate_and_crossed_records(self):
         self.assertIn("未分析", self.run_stage("assemble", success=False))
         records = self.prepare()

@@ -6,8 +6,11 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
 from openpyxl import load_workbook
 from PIL import Image
@@ -15,7 +18,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = [ROOT / "github-copilot/experiment-report/scripts", ROOT / "evaluation-report-workbook/scripts"]
 with patch.object(sys, "path", [*map(str, SCRIPTS), *sys.path]):
-    from figures import add_figures
+    from figures import add_figures, link_gifs
 
 
 class FigureTests(unittest.TestCase):
@@ -87,11 +90,84 @@ class FigureTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.insert([{"画像": "linked.png", "説明": "リンク"}])
 
+    def test_bundle_preserves_the_selected_frames_and_both_link_types(self):
+        gif = self.root / "a.gif"
+        Image.new("RGB", (90, 45), "red").save(
+            gif, save_all=True, append_images=[Image.new("RGB", (90, 45), "blue")])
+        (self.root / "b.gif").write_bytes(gif.read_bytes())
+        other = self.root / "c.gif"
+        Image.new("RGB", (60, 45), "green").save(other)
+        entries = [{"GIF": "a.gif", "フレーム": 1, "説明": "試行1"},
+                   {"GIF": "b.gif", "フレーム": 0, "説明": "試行2"},
+                   {"GIF": "c.gif", "フレーム": 0, "説明": "試行3"},
+                   {"画像": "frames/1.png", "説明": "静止画"}]
+        assets = {}
+        add_figures(self.book, "3.1", "A", entries, self.root, assets)
+        self.assertEqual(assets, {"clip-001.gif": gif.read_bytes(), "clip-002.gif": other.read_bytes()})
+        stream = BytesIO()
+        self.book.save(stream)
+        content = link_gifs(stream.getvalue(), assets)
+        book = load_workbook(BytesIO(content))
+        first, second = book.worksheets[-2:]
+        self.assertEqual(first["C4"].hyperlink.target, "assets/clip-001.gif")
+        self.assertIn("clip-001.gif（#1）", first["C4"].value)
+        self.assertEqual(second["C4"].hyperlink.target, "assets/clip-002.gif")
+        for preview, expected in zip(first._images, ((0, 0, 255), (255, 0, 0))):
+            with Image.open(BytesIO(preview._data())) as png:
+                self.assertEqual(png.getpixel((0, 0))[:3], expected)
+        self.assertIsNone(second._images[1].anchor.pic.nvPicPr.cNvPr.hlinkClick)
+        with ZipFile(BytesIO(content)) as result, ZipFile(stream) as original:
+            for part in original.namelist():
+                if not part.startswith("xl/drawings/_rels/"):
+                    self.assertEqual(original.read(part), result.read(part))
+            for i, ws in enumerate((first, second), 1):
+                relationships = ET.fromstring(result.read(f"xl/drawings/_rels/drawing{i}.xml.rels"))
+                links = {rel.get("Id"): rel for rel in relationships if rel.get("Type").endswith("/hyperlink")}
+                self.assertEqual(len(links), 1)
+                for preview in ws._images[:2 if i == 1 else 1]:
+                    link = links[preview.anchor.pic.nvPicPr.cNvPr.hlinkClick.id]
+                    self.assertEqual(link.get("Target"), f"assets/clip-{i:03}.gif")
+                    self.assertEqual(link.get("TargetMode"), "External")
+
+    def test_reject_bad_gifs_and_missing_bundle(self):
+        gif = self.root / "a.gif"
+        Image.new("RGB", (4, 4), "white").save(gif)
+        (self.root / "fake.gif").write_bytes(self.file.read_bytes())
+        entry = {"GIF": "a.gif", "フレーム": 0, "説明": "試行1"}
+        with self.assertRaisesRegex(ValueError, "--bundle"):
+            self.insert([entry])
+        invalid = [{"フレーム": x} for x in (1, -1, True, "0", None)]
+        invalid.extend({"GIF": x} for x in ("fake.gif", str(gif), "../a.gif", "file:///a.gif", "https://host/a.gif"))
+        for change in invalid:
+            assets = {}
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                add_figures(self.book, "3.1", "A", [{**entry, **change}], self.root, assets)
+            self.assertEqual(assets, {})
+
     def test_png_does_not_require_matplotlib(self):
         with patch.dict(sys.modules, {"matplotlib.font_manager": None}):
             self.insert([{"画像": "frames/1.png", "説明": "試行 A のコマ1"}])
             with self.assertRaisesRegex(ValueError, "matplotlib"):
                 self.insert([{"数式": "r_t", "説明": "報酬"}])
+
+    @unittest.skipUnless(find_spec("matplotlib"), "math rendering needs matplotlib")
+    def test_mathtext_legacy_pixel_buffer(self):
+        from matplotlib.mathtext import MathTextParser
+
+        parse = MathTextParser.parse
+
+        def buffer_only(*args, **kwargs):
+            parsed = parse(*args, **kwargs)
+            if hasattr(parsed, "image"):
+                # Matplotlib 3.9 exposed the buffer protocol but no __array_interface__.
+                return SimpleNamespace(image=memoryview(parsed.image))
+            return parsed
+
+        with patch.object(MathTextParser, "parse", buffer_only):
+            self.insert([{"数式": "E=mc^2", "説明": "エネルギー"}])
+        drawing, = self.saved()["3.1 図 1"]._images
+        with Image.open(BytesIO(drawing._data())) as png:
+            self.assertEqual(png.getchannel("A").getextrema(), (0, 255))
 
     @unittest.skipUnless(find_spec("matplotlib"), "math rendering needs matplotlib")
     def test_formula_is_transparent_supersampled_and_mathtext_only(self):

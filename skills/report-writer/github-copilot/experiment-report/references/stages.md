@@ -17,7 +17,7 @@
 }
 ```
 
-`資料` はリポジトリのルートからの相対パスで、各実験に一つ以上のファイルを明記する。実験説明、ログ、実行設定、コードなど判断を左右する資料を含める。共通の資料はそれを使う各実験に列挙する。`共通`、`記録` と記録中の画像は plan.json のあるフォルダーからの相対パス。親参照や絶対パスは使わない。
+`資料` はリポジトリのルートからの相対パスで、各実験に一つ以上のファイルを明記する。実験説明、ログ、実行設定、コードなど判断を左右する資料を含める。共通の資料はそれを使う各実験に列挙する。`共通`、`記録` と記録中の静止画 PNG は `plan.json` のあるフォルダーからの相対パス。親参照や絶対パスは使わない。
 
 ```sh
 python .github/skills/experiment-report/scripts/stage_report.py status .report-work/plan.json
@@ -33,7 +33,9 @@ python .github/skills/experiment-report/scripts/stage_report.py status .report-w
 - [報酬と成否](input.md#根拠の照合) を確かめる。結果には観測事実、考察には解釈とその限界を書く。資料が矛盾する場合は双方の値と出典を残し、未確定値を `null` にする。
 - [GIF の確認](input.md#gif-の確認) では必要なコマだけを読み取る。報酬の定義や映像が説明に役立つ場合は [図](input.md#実験別の説明と図) を加える。
 
-`.report-work/records/E01.json` の例。`資料指紋` は調査した資料に対応する status の 3 列目に置き換える。例の PNG は [GIF の確認](input.md#gif-の確認) の 1 行目で作る。指紋だけを新しくして古い解釈を残さない。番号は計画と各明細でそろえる。明細がない表は `[]` にする。
+`.report-work/records/E01.json` の例。`資料指紋` は調査した資料に対応する status の 3 列目に置き換える。指紋だけを新しくして古い解釈を残さない。番号は計画と各明細でそろえる。明細がない表は `[]` にする。
+
+例では元の GIF も掲載する。`GIF` にはこの実験の `資料` に登録したリポジトリ直下からの相対パスを使う。`フレーム` は確認したコマの番号（0 始まりの整数）。静止画だけでよい場合は `{"画像":"frames/E01/frame-0.png","説明":"E01・T01 のフレーム0。"}` などに替える。
 
 ```json
 {
@@ -49,7 +51,7 @@ python .github/skills/experiment-report/scripts/stage_report.py status .report-w
   "実験結果": [["E01", "終了時誤差", 0.04, "m", "成功", "T01, seed 3"]],
   "図": [
     {"数式": "r_t=-2e_t+\\mathbf{1}_{e_t\\leq 0.05}", "説明": "位置誤差 e（m）に毎ステップ−2点/mを掛け、0.05 m以下なら1点を加える。"},
-    {"画像": "frames/E01/frame-0.png", "説明": "E01・T01。runs/E01/run.gif のフレーム0に映る対象の位置。"}
+    {"GIF": "runs/E01/run.gif", "フレーム": 5, "説明": "E01・T01。runs/E01/run.gif のフレーム5に映る対象の位置。"}
   ]
 }
 ```
@@ -71,4 +73,4 @@ python .github/skills/experiment-report/scripts/stage_report.py status .report-w
 python .github/skills/experiment-report/scripts/stage_report.py assemble .report-work/plan.json .report-work/v1
 ```
 
-出力先は毎回新しくする。`analysis/0001.md` などの実験別記録を読み、`report.json` の明細件数、参照画像、出典を照合する。[Excel の生成と確認](../SKILL.md#excel-を作って確認する) の入力に `.report-work/v1/report.json` を指定する。
+出力先は毎回新しくする。`assemble` は選んだ GIF を `.report-work/v1/media/` に複製し、`report.json` にその保存先を `media/` から始まる相対パスで記す。`analysis/0001.md` などの記録と `report.json` の明細件数、図、出典を照合する。[Excel の生成と確認](../SKILL.md#excel-を作って確認する) の入力に `.report-work/v1/report.json` を指定する。

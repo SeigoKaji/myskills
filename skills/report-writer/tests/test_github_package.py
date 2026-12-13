@@ -50,6 +50,11 @@ class GitHubPackageTests(unittest.TestCase):
         private.write_bytes(b"private override")
         (self.root / "github-copilot/experiment-report/report.json").write_bytes(b"private data")
         (self.root / "github-copilot/experiment-delivery/delivery.json").write_bytes(b"private list")
+        # Viewing bundles and source GIFs belong to their project, not the skill ZIP.
+        assets = self.root / "github-copilot/experiment-report/assets"
+        assets.mkdir()
+        (assets / "clip-001.gif").write_bytes(b"private GIF")
+        (assets.parent / "report.xlsx").write_bytes(b"private report")
         (self.root / "AGENTS.md").write_text("local rules", encoding="utf-8")
         result = self.run_builder()
         self.assertEqual(result.returncode, 0, result.stderr)
