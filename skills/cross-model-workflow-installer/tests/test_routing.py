@@ -56,9 +56,11 @@ class RoutingTests(unittest.TestCase):
                 for text in (instructions, review):
                     self.assertIn("読み取り専用", text)
                     self.assertRegex(text, r"実装の許可[^。]*求め(?:ず|ない)")
-                    self.assertRegex(text, r"ExitPlanMode[^。]*呼ばない")
-                    self.assertRegex(text, r"最終応答[^。]*終了")
-                self.assertRegex(guide, r"強制中断しない")
+                    self.assertRegex(text, r"未確認事項[^。]*最終応答[^。]*親[^。]*終了")
+                for text in (instructions, guide, review):
+                    for tool in ("ExitPlanMode", "AskUserQuestion"):
+                        self.assertRegex(text, rf"{tool}[^。]*呼ばない")
+                self.assertIn("強制中断しない", guide)
                 self.assertRegex(guide, r"中止[^。]*権限外[^。]*止める")
                 self.assertRegex(guide, r"作業の完否[^。]*セッションの終了状態[^。]*分け")
                 self.assertIn("interrupt: false", profiles)
