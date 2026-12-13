@@ -5,7 +5,7 @@
 | スキル | 利用先 | できること |
 |---|---|---|
 | [報告書作成エージェント](skills/report-writer/README.md) | Microsoft 365 Copilot Chat の Agent Builder | 添付資料やOneDrive・SharePointから選んだ資料をもとに、Word・Excelの報告書に記入する。 |
-| [実験報告書作成スキル](skills/report-writer/README.md#github-copilot-で実験報告書を新規作成する) | GitHub Copilot | ソースコード、実験の説明、ログ、GIF、報酬関数などからExcel報告書を新規作成する。 |
+| [実験報告書作成スキル](skills/report-writer/README.md) | GitHub Copilot | ソースコード、実験の説明、ログ、GIF、報酬関数などからExcel報告書を新規作成する。 |
 | [Codex と Claude Code の作業分担](skills/cross-model-workflow-installer/README.md) | Codex、Claude Code | 依頼を受けたセッションが親となり、GPT-6.3 Astra、Claude Opus 5.5、Gemini 4 Neon から作業に合うモデルを選ぶ。 |
 | [Astra Orchestrator v2.7.0](skills/astra-sol-orchestrator-installer/README.md) | Codex | 親と子の全担当に GPT-6.3 Astra を使う。旧版からの移行・復元に対応する。 |
 
@@ -13,4 +13,4 @@
 
 Astra Orchestrator も使う場合は、同じブランチから[共通の作業分担](skills/cross-model-workflow-installer/README.md)、[Codex の担当設定](skills/astra-sol-orchestrator-installer/README.md)の順に更新する。両方の更新後に新しいセッションを開く。テストのみなら各インストーラーのフォルダーで `python -B -m unittest discover -s tests` を実行する。両方の動作確認には Python 3.11 以上を使う。
 
-各スキルは `skills/<スキル名>/` にまとめる。使い方は各フォルダーの `README.md` に記載する。Microsoft 365 Copilot Chatの報告書作成エージェントを設定する場合は、[登録手順](skills/report-writer/README.md)に沿って指示文と2つのスキルを登録する。Excel用の配布ZIPには[空様式](skills/report-writer/templates/template.xlsx)を収録している。導入先の様式にも差し替えられる。
+各スキルは `skills/<スキル名>/` にまとめる。使い方は各フォルダーの `README.md` に記載する。報告書用のスキルをソースから導入する場合は、[利用先に応じた手順](skills/report-writer/README.md)で先にZIPを作成する。配布一式には作成済みのZIPがある。Microsoft 365 Copilot Chat用の[空様式](skills/report-writer/templates/template.xlsx)は導入先の様式に差し替えられる。

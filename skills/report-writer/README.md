@@ -1,5 +1,12 @@
 # Copilotで報告書の下書きを作る
 
+**配布一式を展開した場合**は、下表のZIPをそのまま使える。
+
+**リポジトリからソースだけを入手した場合**は、先に `skills/report-writer` で利用先に応じたコマンドを実行する。ZIPは同じフォルダーにできる。
+
+- Microsoft 365 Copilot Chat 用は `python build_workbook_zip.py` で作る。作文用の `writing-technical-japanese.zip` はリポジトリに含まれている。
+- GitHub Copilot 用は `python build_github_skill.py` で作る。
+
 | 利用先 | 用途 | 使うファイル |
 |---|---|---|
 | [Microsoft 365 Copilot Chat](#copilot-chat-basic-でexcelの様式を選ぶ) | 指定様式や登録した様式でExcel・Wordの報告書を作成、修正する。 | `instructions.txt`、`evaluation-report-workbook.zip`、`writing-technical-japanese.zip` |
@@ -9,21 +16,18 @@
 
 1. `github-copilot-experiment-report.zip` を対象リポジトリのルートで展開する。すでに `.github/skills/experiment-report/` があれば上書きせず、別の場所に展開して差分を確認する。導入後は `.github/skills/experiment-report/SKILL.md` があることを確かめる。[GitHubのプロジェクト用スキル](https://docs.github.com/en/copilot/concepts/customizations/agent-skills)
 2. スクリプトを実行する環境にPython 3.10以上、openpyxl 3.1以上、Pillowを用意する。印刷ページの画像化にはLibreOfficeとPopplerも使う。
-3. GitHub Copilotで実験資料とソースコードの場所を示し、次のように依頼する。
+3. GitHub CopilotでGPT-6 Lunaを使う場合は、利用者がモデルを選ぶ。次の例のパス、試行名、成功条件の参照先、出力名を案件に合わせて依頼する。
 
    ```text
-   experiment-report を使い、実験の説明、run1.log、run2.log、結果表、
-   run1.gif、報酬の説明、ソースコードからExcel報告書を作ってください。
-   実験コードは実行せず、根拠と未確認事項も示してください。
+   experiment-report で runs/ 配下の試行AとBを比較し、Excel報告書を trial-comparison.xlsx に新規作成してください。
+   成功条件は docs/evaluation.md の「到達基準」を使ってください。
+   runs/ のログ・結果表・GIFと src/reward.py を照合し、判定の根拠と未確認事項を示してください。
+   実験コードは実行しないでください。
    ```
 
-資料を[入力形式](./github-copilot/experiment-report/references/input.md)に沿って `report.json` にまとめた場合は、リポジトリのルートから次のコマンドでも作成できる。出力には未使用のファイル名を指定する。
+Copilotが指定範囲から試行ごとの条件・測定値・根拠を抽出し、[入力形式](./github-copilot/experiment-report/references/input.md)に沿って要約する。利用者がJSONを用意する必要はない。GIFのフレーム抽出、Excelへの記入、文字の収まりの検査は付属のスクリプトが担う。GitHub版は所定のセルに記入するため、同梱の空様式を使う。
 
-```sh
-python .github/skills/experiment-report/scripts/build_report.py report.json report.xlsx
-```
-
-ソースから配布ZIPを作る場合は `skills/report-writer` で `python build_github_skill.py` を実行する。GitHub版は所定のセルに記入するため、常に `templates/template.xlsx` を収録する。Agent Builder用に差し替えた様式は使わない。
+この分担と依頼例は、OpenAIの[GPT-6 ファミリーのモデルガイド第2章](https://openai.com/ja-JP/index/practical-guide-building-gpt-6/)と[モデル選択ガイド](https://developers.openai.com/api/docs/guides/model-selection)を参考にした。
 
 ## Copilot Chat (Basic) でExcelの様式を選ぶ
 

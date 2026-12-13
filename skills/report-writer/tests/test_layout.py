@@ -176,6 +176,10 @@ class TableTests(unittest.TestCase):
         ws["A1"].alignment = Alignment(wrap_text=True)
         for font, heights in (("ＭＳ ゴシック", (36, 39, 42)), ("MS PMincho", (36, 39, 42)),
                               ("游ゴシック", (49.5, 54, 60)), ("Yu Gothic", (49.5, 54, 60)),
+                              ("游ゴシック Medium", (49.5, 54, 60)),
+                              ("Yu Gothic Medium", (49.5, 54, 60)),
+                              ("游ゴシック UI", (48, 49.5, 52.5)),
+                              ("Yu Gothic UI", (48, 49.5, 52.5)),
                               ("メイリオ", (48, 52.5, 57)), ("Meiryo UI", (40.5, 45, 48))):
             for size, required in enumerate(heights, 10):
                 with self.subTest(font=font, size=size):

@@ -53,8 +53,10 @@ def _line_height(font, line_pt):
     if name in ("msゴシック", "mspゴシック", "msgothic", "mspgothic",
                 "ms明朝", "msp明朝", "msmincho", "mspmincho"):
         heights = (12, 13, 14)
-    elif name in ("游ゴシック", "yugothic"):
+    elif name in ("游ゴシック", "yugothic", "游ゴシックmedium", "yugothicmedium"):
         heights = (16.5, 18, 20)
+    elif name in ("游ゴシックui", "yugothicui"):
+        heights = (16, 16.5, 17.5)
     elif name in ("メイリオ", "meiryo"):
         heights = (16, 17.5, 19)
     elif name in ("meiryoui", "メイリオui"):
