@@ -2,28 +2,57 @@
 
 チャットに直接添付した資料と、OneDrive for BusinessやSharePointから選んだ資料を使って、記入済みのExcelまたはWordを作る。空様式があれば、その複製の指定欄に記入する。利用者はファイルをダウンロードし、根拠を照合してから所定の場所に保存する。
 
+## 導入先でExcel用のZIPを作る
+
+**`template.xlsx` は同梱していない。** Excel報告書の既定の様式には、導入先で管理する空様式を使う。報告書の修正は作成したエージェントのチャットで依頼する。Agent Builderで設定やスキルを更新するのは、今後の案件にも変更を適用するときに限る。
+
+1. 正本を作業フォルダーの外に保管する。Excelの通常表示と印刷プレビューで、節と本文の字下げ・文字サイズ、行末、表の配色を確かめる。意図しない青い表や文字切れがすでにあれば、問題のない元の版を使う。過去の出力や修正途中の下書きを正本にしない。
+2. 登録先での共有が許された正本の**コピー**を、このフォルダーの `evaluation-report-workbook/assets/template.xlsx` に置く。記入済みの作例は案件ごとに「記入見本」として添付する。
+3. `skills/report-writer` で次を実行する。作成にはPython 3の標準ライブラリだけを使う。
+
+   ```sh
+   python build_workbook_zip.py
+   ```
+
+   成功すると、このフォルダーに `evaluation-report-workbook.zip` ができる。表示されたSHA-256はZIP内の様式の照合に使う。WindowsではPowerShellで `Get-FileHash -LiteralPath '正本のパス' -Algorithm SHA256` を実行し、大文字と小文字の違いを除いて値が一致することを確認する。ZIPの作成に失敗しても前回のZIPが残る場合がある。成功するまで登録しない。
+
+Pythonを使えない場合は、`evaluation-report-workbook` から次の5ファイルだけを空の作業用フォルダーに同じ配置でコピーし、**フォルダーの中身**を圧縮する。ZIPを開くと直下に `SKILL.md` があることを確認する。
+
+```text
+evaluation-report-workbook.zip
+├─ SKILL.md
+├─ assets/template.xlsx
+├─ references/layout-style.md
+└─ scripts/
+   ├─ layout.py
+   └─ render_workbook.py
+```
+
+様式と作成したZIPはGitの管理対象から除外している。ZIPには様式の内容がそのまま入るため、共有範囲は正本と同じように管理する。Agent Builderでは1ファイル25 MB、ZIP全体50 MBが上限である。[Microsoft Learnの対応形式と上限](https://learn.microsoft.com/ja-jp/plugins/declarative-agent-skills)
+
 ## Agent Builder に登録する
 
-1. 職場アカウントで Copilot Chat を開き、「新しいエージェント」から「構成」へ進む。組織によって画面名や使える機能が異なる。[Microsoft Learnの作成手順](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents)
+1. 職場アカウントで Copilot Chat を開き、更新するエージェントの「構成」へ進む。初めて作るときは「新しいエージェント」を選ぶ。組織によって画面名や使える機能が異なる。[Microsoft Learnの作成手順](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents)
 2. 次の3欄を入力する。「指示」にはテキストファイルの全文を貼り付ける。
 
-   | 設定欄 | 登録する内容 | この案の文字数 | 公式上限 |
-   |---|---|---:|---:|
-   | 名前 | 報告書作成エージェント | 11文字 | 30文字 |
-   | 説明 | 添付ファイルやOneDrive・SharePointの指定資料から、空様式に記入したExcel・Wordの下書きを作ります。根拠と確認事項も示します。 | 75文字 | 1,000文字 |
-   | 指示 | [貼り付け用の指示文](./instructions.txt) | 2,652文字 | 8,000文字 |
+   | 設定欄 | 登録する内容 | [公式上限](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents) |
+   |---|---|---:|
+   | 名前 | 報告書作成エージェント | 30文字 |
+   | 説明 | 添付ファイルやOneDrive・SharePointの指定資料から、様式に沿ったExcel・Wordの下書きを作ります。根拠と確認事項も示します。 | 1,000文字 |
+   | 指示 | [貼り付け用の指示文](./instructions.txt) | 8,000文字 |
 
-   指示の文字数には改行と末尾の改行を含む。改行を1文字で数えた。Windows形式で改行を2文字と数えても2,681文字である。各欄の上限は2026年12月9日にMicrosoft Learnの仕様で確認した。[Microsoft Learnの設定欄一覧](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents)
+3. 「構成」の「エージェントとスキル」で「追加」を選び、次のZIPを1件ずつ登録する。更新時は旧版の指示文を置き換え、同名の旧スキルと新版を併用しない。既存の設定に独自の変更があれば、入れ替える前に控えておく。[Microsoft Learnのスキル追加手順](https://learn.microsoft.com/ja-jp/plugins/agent-builder-add-skills)
 
-3. 同じエージェントの「構成」で、スキルを追加する欄（「エージェントとスキル」、Microsoft Learnでは「スキル」）を開く。「追加」から[登録用のZIP](./writing-technical-japanese.zip)をアップロードし、一覧に `writing-technical-japanese` が表示されることを確認する。このスキルは要旨・結果・考察を書くときと推敲するときに使う。指定様式の見出しと文体を優先する。[Microsoft Learnのスキル追加手順](https://learn.microsoft.com/ja-jp/plugins/agent-builder-add-skills)
-
-   ZIPには[作文スキルの原版](../writing-technical-japanese-installer/writing-technical-japanese/SKILL.md)を収めた。原版を更新したときは、`SKILL.md` だけをZIPの直下に入れて作り直し、エージェントに再登録する。
+   | ZIP | 登録後に確認する点 |
+   |---|---|
+   | 上で作った `evaluation-report-workbook.zip` | `evaluation-report-workbook` の指示とファイル一覧を開き、[Excel用の指示](./evaluation-report-workbook/SKILL.md)と上記の構成に合うことを確認する。 |
+   | [writing-technical-japanese.zip](./writing-technical-japanese.zip) | `writing-technical-japanese` が一覧にある。要旨・結果・考察を書くときと推敲するときに使う。リポジトリで作文スキルの原版（`skills/writing-technical-japanese-installer/writing-technical-japanese/SKILL.md`）を更新した場合は、このファイルだけをZIP直下に入れ直して再登録する。 |
 
 4. 初回は「ナレッジ」を空にして、案件ごとに資料を選ぶ。「すべてのWebサイトを検索」が表示される場合はオフにする。「ドキュメント、グラフ、コードを作成」の設定が表示されれば有効にする。「開始プロンプト」には、例えば次の2件を登録できる。[Microsoft Learnの設定手順](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents) ／ [Web検索の設定](https://learn.microsoft.com/en-us/plugins/agent-builder-add-knowledge#public-websites)
 
    | タイトル | メッセージ |
    |---|---|
-   | Excelの報告書に記入する | 今回の資料を使い、空様式の複製に記入してください。使用した資料と、確認が必要な欄を添えてください。 |
+   | Excelの報告書に記入する | 今回の資料を使い、登録した様式の複製にExcel報告書を作ってください。使用した資料と、確認が必要な欄を添えてください。 |
    | Wordの報告書を作る | 今回の資料を使い、指定した様式でWordの下書きを作ってください。主要な数値の根拠を添えてください。 |
 
 5. 「試す」で後述の架空データを入力する。作成後はエージェントの専用チャットを開き、資料の選択からファイルの取得までを試す。[Microsoft Learnのテスト手順](https://learn.microsoft.com/ja-jp/plugins/agent-builder-build-agents)
@@ -45,7 +74,11 @@
 4. 様式の内容を読めても、ファイルを加工する機能（コード インタープリター）で様式ファイルを開けない場合がある。その場合は、様式ファイルだけを直接添付し直し、同じ依頼を続ける。記入済みの過去報告書を文体の参考にする場合は「記入見本」と指定する。過去報告書しか様式に使えない場合は、表紙・ヘッダー・別シートも含め、前回の案件名や値が残っていないことを確認する。同名の資料や旧版がある場合は、保存場所、対象期間、版を指定する。[添付ファイルの加工](https://learn.microsoft.com/ja-jp/plugins/code-interpreter)
 5. 生成したファイルを会話中にダウンロードし、確認後に必要なOneDriveやSharePointのフォルダーへ別名で保存する。出力先はチャットのダウンロードリンクで、保存は利用者が行う。Excelでは入力値と合否を今回の資料と照合し、数式の再計算、結合セル、印刷プレビューを空様式と見比べる。Wordでは見出し、表、ヘッダーなどの体裁と、過去の値が残っていないことを確かめる。[生成ファイルのダウンロード](https://learn.microsoft.com/en-us/plugins/code-interpreter#generate-downloadable-files)
 
-記入先の様式を指定しない場合は、希望する形式で作る。形式の指定もなければWordを使う。転記表は、利用者が希望する場合や、必要なファイルを取得できず生成できない場合に使う。転記する場合は、指定欄だけに値を入れ、未解決の欄を参照する集計や判定まで確認する。
+Excel報告書の初稿では、案件ごとに指定した様式を優先する。様式の指定がなければ、スキルに登録した `assets/template.xlsx` を使う。様式を使わずに新規作成する場合は、その旨を明記する。形式の指定もなければWordを使う。
+
+修正時は「対象は『検査報告_下書き.xlsx』。追記済みの目的は残し、結果表の備考が最後まで読めるように直して、別名で返してください」のように対象の版と変更箇所を示す。スキルに登録した様式に問題があると疑われる場合は、同じ資料を使い、新しいチャットで正本のコピーを案件様式に指定して比較する。差があれば登録に使ったZIP内の様式を正本と照合する。
+
+転記表は、利用者が希望する場合や、必要なファイルを取得できず生成できない場合に使う。転記する場合は、指定欄だけに値を入れ、未解決の欄を参照する集計や判定まで確認する。
 
 ## Basicで使える機能と条件
 
@@ -67,6 +100,25 @@
 両記事が扱うのは報告文の下書きである。納品用のExcelで数式や印刷範囲を維持できるかは、手元の様式で確かめる必要がある。
 
 ## 最初の試用で確かめること
+
+### Excelの表示と修正
+
+登録した様式の欄名に合わせて次の例を試す。最初は案件様式を添付せず、登録した様式が使われるかを確かめる。
+
+```text
+Excelの報告書を作成してください。「目的」「結果」の説明と、条件別の結果表に記入してください。
+目的　標準条件と低温条件で起動時間を比較し、設定変更後の起動時間が基準の10.0秒以内かを確認する。
+結果　標準条件は9.8秒、低温条件は10.2秒。各条件で1回ずつ測定した。低温条件のみ基準を超えた。
+低温条件の備考　起動直後に記録装置の接続を確認した。遅れの原因は特定できていない。
+```
+
+- Excelの通常表示と印刷プレビューで正本と見比べる。節と本文は書き出しの位置、文字サイズ、段落間隔が対応する。方眼の説明は次のシート行に続き、一文字ずつ縦に並んだり、最終行が欠けたりしない。
+- 結果表は見出し・数値・備考の末尾まで読める。無地の表に青い見出しや縞が増えず、列幅の調整で他の段落が崩れない。
+- 続けて「低温条件の備考に『再測定は未実施。』を追記してください」と頼む。別名のファイルで追記が読め、他の欄は保たれる。新しいチャットで別案件を作り、追記や前回の値が混入しないことも確認する。
+
+文字幅の推定や印刷画像と、手元のExcelでの表示は異なることがある。「表示未確認」の下書きでは、どの範囲の確認が残ったかを確かめる。
+
+### 資料の読み分けと判定
 
 次の例を専用チャットに貼り付ける。続けて、参照と記入を確かめるため、同じ値をファイルに入れて試す。
 

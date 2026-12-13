@@ -12,4 +12,4 @@
 
 Astra Orchestrator も使う場合は、同じブランチから[共通の作業分担](skills/cross-model-workflow-installer/README.md)、[Codex の担当設定](skills/astra-sol-orchestrator-installer/README.md)の順に更新する。両方の更新後に新しいセッションを開く。テストのみなら各インストーラーのフォルダーで `python -B -m unittest discover -s tests` を実行する。両方の動作確認には Python 3.11 以上を使う。
 
-各スキルは `skills/<スキル名>/` にまとめる。使い方は各フォルダーの `README.md` に記載する。別のPCで報告書作成エージェントを設定する場合は、[登録手順](skills/report-writer/README.md)に沿って指示文を貼り付け、作文スキルのZIPを追加する。
+各スキルは `skills/<スキル名>/` にまとめる。使い方は各フォルダーの `README.md` に記載する。別のPCで報告書作成エージェントを設定する場合は、[登録手順](skills/report-writer/README.md)に沿って指示文と2つのスキルを登録する。Excel用のZIPは導入先で正本のコピーを `assets/template.xlsx` に置いて作る。
