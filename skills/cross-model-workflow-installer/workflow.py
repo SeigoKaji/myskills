@@ -11,7 +11,7 @@ from storage import Change, read_file
 
 
 HERE = Path(__file__).resolve().parent
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 NAME = "cross-model-workflow"
 RECORD = ".cross-model-workflow.json"
 FILES = ("SKILL.md", "references/profiles.md", "references/prompting.md")

@@ -42,6 +42,28 @@ class RoutingTests(unittest.TestCase):
             self.assertIn("GPT-6.3 Astra / `xhigh`", text)
         self.assertNotRegex(self.install(), r"CREATE|UPDATE")
 
+    def test_both_clients_receive_read_only_review_instructions(self):
+        self.install("--apply")
+        for client, rules in ((".agents", ".codex/AGENTS.md"), (".claude", ".claude/CLAUDE.md")):
+            with self.subTest(client=client):
+                skill = self.home / client / "skills" / NAME
+                instructions = (self.home / rules).read_text(encoding="utf-8")
+                guide = (skill / "SKILL.md").read_text(encoding="utf-8")
+                profiles = (skill / "references/profiles.md").read_text(encoding="utf-8")
+                prompts = (skill / "references/prompting.md").read_text(encoding="utf-8")
+                opus = prompts.split("## Claude Opus 5.5", 1)[1].split("\n## ", 1)[0]
+                review = opus.partition("**独立レビュー例**")[2]
+                for text in (instructions, review):
+                    self.assertIn("読み取り専用", text)
+                    self.assertRegex(text, r"実装の許可[^。]*求め(?:ず|ない)")
+                    self.assertRegex(text, r"ExitPlanMode[^。]*呼ばない")
+                    self.assertRegex(text, r"最終応答[^。]*終了")
+                self.assertRegex(guide, r"強制中断しない")
+                self.assertRegex(guide, r"中止[^。]*権限外[^。]*止める")
+                self.assertRegex(guide, r"作業の完否[^。]*セッションの終了状態[^。]*分け")
+                self.assertIn("interrupt: false", profiles)
+                self.assertRegex(profiles, r"ede_diagnostic[^。]*判断できない")
+
     def test_profiles_for_both_entry_points(self):
         for parent in ("Codex", "Claude Code"):
             rows = [line.split("|") for line in self.profiles.splitlines() if line.startswith("| " + parent + " |")]
