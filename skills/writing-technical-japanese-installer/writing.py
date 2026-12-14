@@ -179,7 +179,7 @@ def instructions(path, original, short, originals):
     return None, original + extra + BEGIN + newline + short.replace(b"\n", newline) + END + newline
 
 
-def inspect_client(directory, paths, payload, hashes, install):
+def inspect_client(client, directory, paths, payload, hashes, install):
     record_path = directory / RECORD
     record = read_file(record_path)
     version, previous, originals = parse_record(record_path, record.data)
@@ -232,6 +232,12 @@ def inspect_client(directory, paths, payload, hashes, install):
         encoded = (json.dumps(metadata, indent=2, sort_keys=True) + "\n").encode("utf-8")
         changes.append(Change(record_path, record, encoded if install else None))
 
+    # Older installers never targeted Copilot. Matching content alone does not imply ownership.
+    if client == "copilot" and detail and not version and not found:
+        if not install:
+            return "管理対象外の SKILL.md は残します。", []
+        return "SKILL.md は管理対象外です。導入すると管理対象になり、アンインストール時に削除します。", changes
+
     if not found and not detail and not version:
         status = "未インストール"
     elif not detail or not found:
@@ -257,7 +263,7 @@ def plan(layout, action="install"):
                 for alias in layout.aliases:
                     if read_file(alias).data is not None:
                         result.warnings.append(f"Antigravity CLI で別の同名スキルが優先されます。{alias}")
-            status, changes = inspect_client(directory, paths, payload, hashes, action == "install")
+            status, changes = inspect_client(client, directory, paths, payload, hashes, action == "install")
             result.status[client] = status
             result.changes.extend(changes)
         except (OSError, ValueError) as error:

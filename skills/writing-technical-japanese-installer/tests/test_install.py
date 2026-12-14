@@ -112,8 +112,34 @@ class Installer(unittest.TestCase):
         self.assertEqual(self.skill.read_bytes(), before[self.skill])
         self.assertFalse(self.agents.exists() or self.claude.exists() or self.gemini.exists())
 
+    def test_uninstall_keeps_manual_copilot_skill_with_or_without_target(self):
+        for client in ("codex", "claude", "antigravity"):
+            self.execute(layout=w.Layout(self.home, True, client))
+        put(self.copilot_skill, w.sources()["SKILL.md"])
+        put(self.copilot, b"personal")
+        before = self.snapshot()
+        self.cli("--target", "copilot", "--action", "uninstall", "--apply")
+        self.assertEqual(self.snapshot(), before)
+        self.cli("--action", "uninstall", "--apply")
+        for client in ("codex", "claude", "antigravity"):
+            directory, _ = self.layout.clients[client]
+            self.assertFalse(directory.exists())
+        self.assertEqual(self.copilot_skill.read_bytes(), before[self.copilot_skill])
+        self.assertEqual(self.copilot.read_bytes(), before[self.copilot])
+
+    def test_copilot_install_discloses_management_of_existing_skill(self):
+        put(self.copilot_skill, w.sources()["SKILL.md"])
+        target = ("--target", "copilot")
+        preview = self.cli(*target, "--dry-run")
+        self.assertIn("管理対象", preview)
+        self.assertIn("アンインストール時に削除", preview)
+        self.cli(*target, "--apply")
+        self.cli(*target, "--action", "uninstall", "--apply")
+        self.assertFalse(self.copilot_skill.exists())
+
     def test_copilot_conflict_stops_all_targets(self):
         self.cli("--target", "codex", "--apply")
+        put(self.copilot_skill, w.sources()["SKILL.md"])
         put(self.copilot, b"personal\n" + w.BEGIN + b"\nmy rules\n" + w.END + b"\n")
         before = self.snapshot()
         for action in ("install", "uninstall"):
