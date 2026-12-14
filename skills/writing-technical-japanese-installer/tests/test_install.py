@@ -51,8 +51,8 @@ class Installer(unittest.TestCase):
         self.assertEqual(child.returncode == 0, success, child.stdout + child.stderr)
         return child.stdout + child.stderr
 
-    def snapshot(self):
-        return {p: p.read_bytes() for p in self.home.rglob("*") if p.is_file()}
+    def snapshot(self, root=None):
+        return {p: p.read_bytes() for p in (root or self.home).rglob("*") if p.is_file()}
 
     def execute(self, action="install", layout=None):
         layout = layout or self.layout
@@ -182,6 +182,25 @@ class Installer(unittest.TestCase):
         self.config["COPILOT_HOME"] = "~no-such-copilot-user"
         self.cli("--target", "codex", "--apply", isolated=False)
         self.assertTrue((self.base / ".codex/AGENTS.md").exists())
+
+    @unittest.skipUnless(os.name == "nt", "Needs Windows short paths")
+    def test_short_copilot_home_cannot_take_over_codex_skill(self):
+        import ctypes
+
+        agents = self.base / ".agents"
+        agents.mkdir()
+        short = ctypes.create_unicode_buffer(32768)
+        size = ctypes.windll.kernel32.GetShortPathNameW(str(agents), short, len(short))
+        if not size or Path(short.value) == agents:
+            self.skipTest("No distinct 8.3 path on this volume")
+        self.config["COPILOT_HOME"] = short.value
+        preview = self.cli("--target", "copilot", "--dry-run", isolated=False, success=False)
+        self.assertIn("COPILOT_HOME", preview)
+        self.execute(layout=w.Layout(self.base, True, "codex"))
+        before = self.snapshot(self.base)
+        self.cli("--target", "copilot", "--action", "uninstall", "--apply",
+                 isolated=False, success=False)
+        self.assertEqual(self.snapshot(self.base), before)
 
     def test_whitespace_override_and_switch(self):
         spaces = "  \t　\r\n".encode()

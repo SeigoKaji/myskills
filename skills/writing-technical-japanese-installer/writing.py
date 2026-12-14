@@ -58,9 +58,21 @@ class Layout:
         }
         self.clients = clients if target == "all" else {target: clients[target]}
         self.skill_dirs = {directory for directory, _ in self.clients.values()}
-        # A single-target operation must not overwrite or delete another client's skill.
-        if sum(d in self.skill_dirs for d, _ in clients.values()) > len(self.skill_dirs):
-            raise ValueError("複数の導入先が同じフォルダーです。CLAUDE_CONFIG_DIR と COPILOT_HOME を確認してください。")
+        # Compare local Windows 8.3 aliases even when the skill has not been created.
+        # Keep the original paths for link checks and writes, and do not probe UNC shares.
+        drives = {d.drive.lower() for d in self.skill_dirs if len(d.drive) == 2}
+        owners = {}
+        for client, (directory, _) in clients.items():
+            key = directory
+            if os.name == "nt" and directory.drive.lower() in drives:
+                try:
+                    key = directory.resolve()
+                except (OSError, RuntimeError):
+                    if client in self.clients:
+                        raise
+            owner = owners.setdefault(key, client)
+            if owner != client and (owner in self.clients or client in self.clients):
+                raise ValueError("複数の導入先が同じフォルダーです。CLAUDE_CONFIG_DIR と COPILOT_HOME を確認してください。")
         self.targets = {d / name for d in self.skill_dirs for name in ("SKILL.md", RECORD)}
         for _, paths in self.clients.values():
             self.targets.update(paths)
