@@ -19,7 +19,7 @@
 `github-copilot-experiment-report.zip` に3つのスキルをまとめた。`experiment-report` は本文の執筆・推敲に同梱の `writing-technical-japanese` を使う。**作文スキルを個人用に導入したり、依頼のたびに名前を指定したりする必要はない。** 納品用のファイルだけを選ぶ場合は `experiment-delivery` を単独で使える。
 
 1. 対象リポジトリの `.github/skills/` に上記のどれかと同名のフォルダーがあれば、別の場所にZIPを展開する。差分を確認し、独自の変更を残して更新する。同名のフォルダーがなければ、**リポジトリのルート**にZIPを展開する。実験ファイルは移動しなくてよい。
-2. `.github/skills/` の下に `experiment-report/SKILL.md`、`experiment-delivery/SKILL.md`、`writing-technical-japanese/SKILL.md` があることを確認する。新しいセッションを開き、[Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills)では `/skills get writing-technical-japanese` で読み込み元を、[VS Code](https://code.visualstudio.com/docs/agent-customization/agent-skills)ではチャットの `/` で3つのスキル名を確認する。
+2. `.github/skills/` の下に `experiment-report/SKILL.md`、`experiment-delivery/SKILL.md`、`writing-technical-japanese/SKILL.md` があることを確認する。対象リポジトリで新しいセッションを開き、[Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills)では `/skills get writing-technical-japanese` で読み込み元がこのリポジトリ内かを、[VS Code](https://code.visualstudio.com/docs/agent-customization/agent-skills)ではチャットの `/` で3つのスキル名を確認する。
 3. Python 3.10以上を用意する。報告書の作成にはopenpyxl 3.1以上とPillow、数式を図にする場合はMatplotlib、印刷ページを画像にする場合はLibreOfficeとPopplerも使う。納品用のコピーにはPythonの標準ライブラリだけを使う。
 4. 実験の記録方法を毎回の作業で共有したい場合は、[追記例](./github-copilot/AGENTS.snippet.md)を既存の規約に合わせ、次のどちらか一方の末尾に加える。`AGENTS.md` に対応した環境ではリポジトリ直下の `AGENTS.md`、GitHub.comのCopilot Chatでは `.github/copilot-instructions.md` を使う。ZIP内では `.github/skills/experiment-report/references/AGENTS.snippet.md` に同じ文面がある。[環境別の対応状況](https://docs.github.com/en/copilot/reference/custom-instructions-support)
 

@@ -35,14 +35,14 @@ bash ./install.sh --menu
 
 `--target codex`、`--target claude`、`--target antigravity`、`--target copilot` のいずれかを指定します。
 
-例えば、WindowsでGitHub Copilotだけに導入する場合は、1行目で変更予定を確認し、2行目で反映します。更新も同じ手順です。既存の個人用の指示は残し、リポジトリの `.github/` には書き込みません。
+例えば、WindowsでGitHub Copilotだけに導入する場合は、1行目で変更予定を確認し、2行目で反映します。更新も同じ手順です。既存の個人用の指示は残します。既定の配置先では、リポジトリの `.github/` には書き込みません。
 
 ```powershell
 .\install.cmd --target copilot --dry-run
 .\install.cmd --target copilot --apply
 ```
 
-`.\install.ps1`、`bash ./install.sh`、`python3 install.py` にも同じ引数を渡せます。`--dry-run` と `--action status` では書き込みません。`--home パス` を指定すると、`COPILOT_HOME` などの環境変数を無視し、指定先を仮のホームとして使います。
+`bash ./install.sh`、`python3 install.py`、PowerShellスクリプトを実行できる環境では `.\install.ps1` にも同じ引数を渡せます。`--dry-run` と `--action status` では書き込みません。`--home パス` を指定すると、`COPILOT_HOME` などの環境変数を無視し、指定先を仮のホームとして使います。
 
 ## 配置先と確認方法
 
@@ -78,12 +78,12 @@ bash ./install.sh --menu
 - 削除の対象は、管理するスキル本体、管理記録、短縮版の管理部分です。同じフォルダー内の独自ファイルや既存のバックアップは残ります。指示ファイルは空になっても残します。
 - 復元は操作直前のファイル全体を戻します。操作後に加えた別の編集と競合する場合や、配置先が異なる場合は中止します。その場合は変更箇所を比較してから統合してください。復元時にもバックアップを作ります。
 
-メニューを使わない場合の例です。`--action restore` で一覧を表示し、`ID` を一覧の値に置き換えます。復元と削除の例はどちらもプレビューです。実行するときだけ末尾に `--apply` を付けます。
+次はGitHub Copilotだけを対象にした操作の例です。`--action restore` でバックアップの一覧を表示し、`ID` をGitHub Copilotだけを変更したときの値に置き換えます。復元と削除の例はどちらもプレビューです。実行するときだけ末尾に `--apply` を付けます。
 
 ```bash
-python3 install.py --action restore
-python3 install.py --action restore --backup-id ID
-python3 install.py --action uninstall
+python3 install.py --target copilot --action restore
+python3 install.py --target copilot --action restore --backup-id ID
+python3 install.py --target copilot --action uninstall
 ```
 
 ## 保守とテスト
