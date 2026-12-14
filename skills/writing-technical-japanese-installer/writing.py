@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from storage import Change, read_file
+from storage import Change, plain_stat, read_file
 
 
 HERE = Path(__file__).resolve().parent
@@ -28,6 +28,18 @@ LEGACY = {
     "short.md": "84b8665611f1e879ce0831bc62e16686accc49d9bdcef324b02bf035a0b726f2",
     "SKILL.md": "5a6c417e93c991ebec989e9b099faf575a4e7a1db7036e2f565fc1f8531f8aa0",
 }
+
+
+def directory_key(directory):
+    """Identify the deepest existing directory and retain the uncreated suffix."""
+    key = directory
+    for part in (*reversed(directory.parents), directory):
+        info = plain_stat(part)
+        if info is None:
+            break
+        if info.st_ino:
+            key = (info.st_dev, info.st_ino, directory.relative_to(part))
+    return key
 
 
 class Layout:
@@ -58,16 +70,15 @@ class Layout:
         }
         self.clients = clients if target == "all" else {target: clients[target]}
         self.skill_dirs = {directory for directory, _ in self.clients.values()}
-        # Compare local Windows 8.3 aliases even when the skill has not been created.
-        # Keep the original paths for link checks and writes, and do not probe UNC shares.
-        drives = {d.drive.lower() for d in self.skill_dirs if len(d.drive) == 2}
+        # C:, \\?\C: and \\.\C: share a drive letter. Do not probe unrelated drives or UNC shares.
+        drives = {d.drive[-2:].lower() for d in self.skill_dirs if d.drive.endswith(":")}
         owners = {}
         for client, (directory, _) in clients.items():
             key = directory
-            if os.name == "nt" and directory.drive.lower() in drives:
+            if os.name != "nt" or directory.drive[-2:].lower() in drives:
                 try:
-                    key = directory.resolve()
-                except (OSError, RuntimeError):
+                    key = directory_key(directory)
+                except (OSError, ValueError):
                     if client in self.clients:
                         raise
             owner = owners.setdefault(key, client)
