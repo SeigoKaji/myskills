@@ -1,10 +1,11 @@
-"""Package the report and delivery skills without copying project-specific files."""
+"""Package the report, delivery and writing skills without project-specific files."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
 SOURCE = Path("github-copilot")
+WRITING = "writing-technical-japanese/SKILL.md"
 FILES = {
     f"experiment-report/{name}": SOURCE / "experiment-report" / name
     for name in (
@@ -24,6 +25,8 @@ FILES.update({
     "experiment-report/scripts/render_workbook.py": Path("evaluation-report-workbook/scripts/render_workbook.py"),
     # The report generator targets the cells in the bundled workbook.
     "experiment-report/assets/template.xlsx": Path("templates/template.xlsx"),
+    # Read the original skill directly. The Agent Builder ZIP may be out of date.
+    WRITING: Path("../writing-technical-japanese-installer") / WRITING,
 })
 
 

@@ -1,22 +1,26 @@
 # writing-technical-japanese v1.0.0
 
-Codex、Claude Code、Antigravityで、同じ日本語の作文ルールを使うためのパッケージです。普段の会話には短縮版を使い、文書や連絡文の作成・推敲では、数値や条件を原文と照合します。木下是雄『理科系の作文技術』と結城浩『数学文章作法 基礎編』を参考にしています。
+Codex、Claude Code、Antigravity、GitHub Copilotで、同じ日本語の作文ルールを使うためのパッケージです。普段の会話には短縮版を使い、文書や連絡文の作成・推敲では、数値や条件を原文と照合します。木下是雄『理科系の作文技術』と結城浩『数学文章作法 基礎編』を参考にしています。
+
+**GitHub Copilotで実験報告書だけに使う場合**は、[報告書用のZIP](../report-writer/README.md#github-copilot-で実験報告書と納品用ファイルを作る)に詳細版が入っています。以下の個人用の設定は不要です。
 
 ## 旧版からの変更
 
 - 一文の仕様やメールの推敲にも詳細版を使います。コマンドだけを求められたときは、説明を加えません。
 - 不明な単位や境界値、原因、担当者を勝手に補わない例を加えました。推奨、義務、可能性、保証を区別します。
 - PaseoでAntigravityを選んだ場合にも使えるようにしました。例えば、Gemini 4 NeonをAntigravity経由で使うときは、Antigravityが読み込む場所に配置します。
-- インストーラーを3環境で共通化しました。以前の版を使っている場合も、先に削除せずに更新できます。**Python 3.8以上**が必要です。追加のパッケージは使いません。
+- インストーラーにGitHub Copilotを追加しました。以前の版を使っている場合も、先に削除せずに更新できます。**Python 3.8以上**が必要です。追加のパッケージは使いません。
 
 ## 導入する
 
 ダウンロードしたファイルをリポジトリに置いただけでは、各アプリの設定は変わりません。アプリを実行するユーザーで、`skills/writing-technical-japanese-installer` を開きます。WindowsとWSLのホームは別々です。Paseoの場合は、対象のCLIを動かしている側で実行してください。
 
+既定の `--target all` では、導入・更新・削除の対象は4アプリすべてです。[1つだけを対象にする](#使うアプリを選ぶ)こともできます。アプリ自体はインストールしません。
+
 **Windows** では `install.cmd` をダブルクリックします。PowerShellから実行する場合は次のコマンドでも開けます。
 
 ```powershell
-py -3 .\install.py --menu
+.\install.cmd --menu
 ```
 
 **WSL、Linux、macOS** では次のコマンドを実行します。
@@ -29,16 +33,16 @@ bash ./install.sh --menu
 
 ### 使うアプリを選ぶ
 
-既定では3アプリすべてのファイルを配置します。アプリ自体はインストールしません。1つだけ更新する場合は `--target codex`、`--target claude`、`--target antigravity` のいずれかを指定します。
+`--target codex`、`--target claude`、`--target antigravity`、`--target copilot` のいずれかを指定します。
 
-例えば、WindowsでAntigravityだけを更新する場合は、上の行で変更予定を確認し、下の行で反映します。
+例えば、WindowsでGitHub Copilotだけに導入する場合は、1行目で変更予定を確認し、2行目で反映します。更新も同じ手順です。既存の個人用の指示は残し、リポジトリの `.github/` には書き込みません。
 
 ```powershell
-py -3 .\install.py --target antigravity --dry-run
-py -3 .\install.py --target antigravity --apply
+.\install.cmd --target copilot --dry-run
+.\install.cmd --target copilot --apply
 ```
 
-`.\install.ps1`、`bash ./install.sh`、`python3 install.py` にも同じ引数を渡せます。`--dry-run` と `--action status` では書き込みません。`--home パス` を指定すると、環境変数による配置先の変更を無視し、指定先を仮のホームとして使います。
+`.\install.ps1`、`bash ./install.sh`、`python3 install.py` にも同じ引数を渡せます。`--dry-run` と `--action status` では書き込みません。`--home パス` を指定すると、`COPILOT_HOME` などの環境変数を無視し、指定先を仮のホームとして使います。
 
 ## 配置先と確認方法
 
@@ -47,13 +51,19 @@ py -3 .\install.py --target antigravity --apply
 | Codex | `~/.codex/AGENTS.md` または有効な `AGENTS.override.md` | `~/.agents/skills/writing-technical-japanese/SKILL.md` |
 | Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills/writing-technical-japanese/SKILL.md` |
 | Antigravity | `~/.gemini/GEMINI.md` | `~/.gemini/config/skills/writing-technical-japanese/SKILL.md` |
+| GitHub Copilot CLI | `~/.copilot/copilot-instructions.md` | `~/.copilot/skills/writing-technical-japanese/SKILL.md` |
 
 - `CODEX_HOME` はCodexの指示ファイルの場所を変えます。上書き用のファイルが空白だけなら通常のファイルを使います。旧版の管理部分しかない場合も、通常のファイルへ移します。
 - `CLAUDE_CONFIG_DIR` が設定されていれば、Claude Codeの両方の配置先に使います。環境変数を変更する前の別のホームや設定先には手を加えません。
 - Antigravity CLIで `~/.gemini/antigravity-cli/skills/` や `~/.gemini/skills/` に同名のスキルがあれば、そちらが優先されるため警告します。既存の別コピーは変更しません。プロジェクト独自の読み込み設定や手動の登録は、アプリ側でも確認してください。
+- [Copilot CLIの設定先](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference)を `COPILOT_HOME` で変えた場合は、短縮版と詳細版の両方で `~/.copilot` を指定先に置き換えます。他のアプリと詳細版の配置先が重なると、1つだけを指定しても処理を止めます。
 - `--target` で選ぶのは書き込み先です。`GEMINI.md` や `~/.agents/skills/` を共有する別のツールにも影響することがあります。Web版のアカウント設定や別のPCに変更を送る処理はありません。
 
-導入済みという表示は、配置したファイルの状態を示します。Codexでは `$writing-technical-japanese`、Claude Codeでは `/writing-technical-japanese` を指定して試せます。Antigravityでは、Paseoが使う環境の `agy` で `/skills` を開き、名前と読み込み元を確認します。表示されたスキルを明示的に呼び出す場合は `/writing-technical-japanese` を使います。
+「インストール済み」は、配置したファイルの状態を示します。新しいセッションで読み込みを確認してください。
+
+- **Copilot CLI** では `/instructions` で[個人用の指示](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions)が有効かを、`/skills get writing-technical-japanese` で[詳細版の読み込み元](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills)を確認します。同名のスキルの[優先順位](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference#skill-locations)は、プロジェクト用、個人用の `~/.copilot/skills/`、Codexと共有する `~/.agents/skills/` の順です。
+- **VS Code** の「Copilot」セッションでは、既定の `~/.copilot/` にある短縮版と詳細版を使えます。「Local」でも[詳細版](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference#skill-locations)を使えますが、[個人用の指示](https://code.visualstudio.com/docs/agents/reference/custom-instructions-reference#user-instructions)はVS Codeのプロファイルで管理します。チャットで `/` を入力し、`writing-technical-japanese` が候補にあることを確認します。
+- **Codex** では `$writing-technical-japanese`、**Claude Code** では `/writing-technical-japanese` を指定して試せます。**Antigravity** では、Paseoが使う環境の `agy` で `/skills` を開き、名前と読み込み元を確認します。表示されたスキルを明示的に呼び出す場合は `/writing-technical-japanese` を使います。
 
 [短縮版](short.md)は共通の指示です。[詳細版](writing-technical-japanese/SKILL.md)が自動で使われるかは、アプリの設定と依頼内容によります。例えば、次の文を推敲させて、原文に欠けている30日ちょうどの扱いを勝手に決めていないかを確認できます。
 
@@ -80,14 +90,16 @@ python3 install.py --action uninstall
 
 作文ルールを変更するときは、短縮版、詳細版の冒頭の説明、本文で対象がそろっているかを確認します。[7種類の確認用の依頼](tests/writing-cases.md)を使って、変更前後の出力を比べられます。
 
-[報告書作成エージェント](../report-writer/README.md)は詳細版だけを使います。詳細版を編集したら、このフォルダーで次を実行します。最初のコマンドで `../report-writer/writing-technical-japanese.zip` を作り直し、次のコマンドで内容の一致とインストーラーの動作を確認します。テスト先は一時フォルダーです。
+[報告書用の2つのZIP](../report-writer/README.md)には、どちらも[詳細版の原版](writing-technical-japanese/SKILL.md)を収めます。原版を編集したら、このフォルダーで次を実行します。最初の2行で `../report-writer/` にZIPを作り直し、残りの2行で原版との一致とインストーラーの動作を確認します。テスト先は一時フォルダーです。
 
 ```bash
 python3 -B build_report_zip.py
+python3 -B ../report-writer/build_github_skill.py
 python3 -B -m unittest discover -s tests -v
+python3 -B -m unittest discover -s ../report-writer/tests -p test_github_package.py -v
 ```
 
-Windowsでは `python3` を `py -3` に置き換えられます。Agent Builderに登録済みのZIPは、更新後のものを改めて登録します。
+Windowsでは `python3` を `py -3` または `python` に置き換えられます。Agent Builderでは `writing-technical-japanese.zip` を再登録します。GitHub Copilotでは `github-copilot-experiment-report.zip` を別の場所で展開し、既存のスキルとの差分を確認してからプロジェクトを更新します。
 
 ## 読み込み先の参考資料
 

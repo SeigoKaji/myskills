@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Codex・Claude Code・Antigravity の日本語作文ルールを管理します。"""
+"""Codex・Claude Code・Antigravity・GitHub Copilot CLI の日本語作文ルールを管理します。"""
 
 import argparse
 import os

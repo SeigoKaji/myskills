@@ -1,4 +1,4 @@
-"""Plan changes for the three clients. Read every selected target before writing."""
+"""Read every selected target before planning any writes."""
 
 import codecs
 import hashlib
@@ -19,7 +19,9 @@ BEGIN_TAG = (NAME + ":begin").encode("ascii")
 END_TAG = (NAME + ":end").encode("ascii")
 BEGIN = b"<!-- " + BEGIN_TAG + b" -->"
 END = b"<!-- " + END_TAG + b" -->"
-CLIENTS = ("codex", "claude", "antigravity")
+CLIENTS = ("codex", "claude", "antigravity", "copilot")
+INSTRUCTION_NAMES = {"AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "GEMINI.md",
+                     "copilot-instructions.md"}
 
 # SHA-256 with LF line endings, from myskills 49a0a34 (unversioned).
 LEGACY = {
@@ -30,26 +32,35 @@ LEGACY = {
 
 class Layout:
     def __init__(self, home, isolated, target="all"):
-        def config(default, variable):
+        def config(client, default, variable):
             value = None if isolated else os.environ.get(variable)
             if not value:
                 return home / default
-            return Path(os.path.abspath(Path(value).expanduser()))
+            try:
+                return Path(os.path.abspath(Path(value).expanduser()))
+            except RuntimeError:
+                # An unknown ~user for an unselected app must not prevent other installs.
+                if target in ("all", client):
+                    raise
+                return home / default
 
         self.home = home
-        codex = config(".codex", "CODEX_HOME")
-        claude = config(".claude", "CLAUDE_CONFIG_DIR")
+        codex = config("codex", ".codex", "CODEX_HOME")
+        claude = config("claude", ".claude", "CLAUDE_CONFIG_DIR")
         gemini = home / ".gemini"
+        copilot = config("copilot", ".copilot", "COPILOT_HOME")
         clients = {
             "codex": (home / ".agents" / "skills" / NAME,
                       (codex / "AGENTS.override.md", codex / "AGENTS.md")),
             "claude": (claude / "skills" / NAME, (claude / "CLAUDE.md",)),
             "antigravity": (gemini / "config" / "skills" / NAME, (gemini / "GEMINI.md",)),
+            "copilot": (copilot / "skills" / NAME, (copilot / "copilot-instructions.md",)),
         }
         self.clients = clients if target == "all" else {target: clients[target]}
         self.skill_dirs = {directory for directory, _ in self.clients.values()}
-        if len(self.skill_dirs) != len(self.clients):
-            raise ValueError("複数の導入先が同じフォルダーです。CLAUDE_CONFIG_DIR を確認してください。")
+        # A single-target operation must not overwrite or delete another client's skill.
+        if sum(d in self.skill_dirs for d, _ in clients.values()) > len(self.skill_dirs):
+            raise ValueError("複数の導入先が同じフォルダーです。CLAUDE_CONFIG_DIR と COPILOT_HOME を確認してください。")
         self.targets = {d / name for d in self.skill_dirs for name in ("SKILL.md", RECORD)}
         for _, paths in self.clients.values():
             self.targets.update(paths)
@@ -93,7 +104,7 @@ def parse_record(path, data):
         if (record["name"] == NAME and not set(record) - {"name", "version", "sha256", "originals"}
                 and re.fullmatch(r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}", version)
                 and isinstance(hashes, dict) and set(hashes) == set(LEGACY)
-                and isinstance(originals, dict) and set(originals) <= {"AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "GEMINI.md"}
+                and isinstance(originals, dict) and set(originals) <= INSTRUCTION_NAMES
                 and all(re.fullmatch(r"[0-9a-f]{64}", h) for h in (*hashes.values(), *originals.values()))):
             return version, hashes, originals
     except (KeyError, TypeError, ValueError, AttributeError):

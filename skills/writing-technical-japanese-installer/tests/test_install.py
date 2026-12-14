@@ -34,14 +34,18 @@ class Installer(unittest.TestCase):
         self.override = self.home / ".codex/AGENTS.override.md"
         self.claude = self.home / ".claude/CLAUDE.md"
         self.gemini = self.home / ".gemini/GEMINI.md"
+        self.copilot = self.home / ".copilot/copilot-instructions.md"
         self.skill = self.home / ".agents/skills" / w.NAME / "SKILL.md"
+        self.copilot_skill = self.home / ".copilot/skills" / w.NAME / "SKILL.md"
+        self.config = {"CODEX_HOME": "", "CLAUDE_CONFIG_DIR": "", "COPILOT_HOME": ""}
 
-    def cli(self, *args, input_text="", success=True, runner=None):
+    def cli(self, *args, input_text="", success=True, runner=None, isolated=True):
         cmd = runner or [sys.executable, "-I", "-B", str(ROOT / "install.py")]
+        home = ["--home", str(self.home)] if isolated else []
         child = subprocess.run(
-            [*cmd, "--home", str(self.home), *args], cwd=self.base, text=True,
+            [*cmd, *home, *args], cwd=self.base, text=True,
             input=input_text, capture_output=True, encoding="utf-8", timeout=20,
-            env={**os.environ, "HOME": str(self.base), "USERPROFILE": str(self.base),
+            env={**os.environ, **self.config, "HOME": str(self.base), "USERPROFILE": str(self.base),
                  "POWERSHELL_TELEMETRY_OPTOUT": "1"},
         )
         self.assertEqual(child.returncode == 0, success, child.stdout + child.stderr)
@@ -56,13 +60,13 @@ class Installer(unittest.TestCase):
         self.assertFalse(plan.errors, plan.errors)
         return storage.apply(layout, plan.changes, action)
 
-    def test_all_three_locations_and_rerun(self):
+    def test_all_locations_and_rerun(self):
         self.execute()
         current = self.snapshot()
-        for directory in (".agents", ".claude", ".gemini/config"):
+        for directory in (".agents", ".claude", ".gemini/config", ".copilot"):
             skill = self.home / directory / "skills" / w.NAME / "SKILL.md"
             self.assertEqual(skill.read_bytes(), w.sources()["SKILL.md"])
-        for path in (self.agents, self.claude, self.gemini):
+        for path in (self.agents, self.claude, self.gemini, self.copilot):
             self.assertEqual(path.read_bytes().count(w.BEGIN), 1)
             self.assertIn(w.sources()["short.md"], path.read_bytes())
         self.assertIsNone(self.execute())
@@ -81,6 +85,41 @@ class Installer(unittest.TestCase):
         self.assertIn(w.BEGIN, self.gemini.read_bytes())
         self.assertIn("UNCHANGED", self.cli("--target", "antigravity", "--dry-run"))
 
+    def test_copilot_only_preserves_user_instructions_and_restores(self):
+        target = ("--target", "copilot")
+        personal = codecs.BOM_UTF8 + "私の指示\r\n次の行".encode()
+        put(self.copilot, personal)
+        put(self.skill, b"independent Codex skill")
+        before = self.snapshot()
+        self.assertIn(str(self.copilot), self.cli(*target, "--dry-run"))
+        self.assertEqual(self.snapshot(), before)
+        self.cli(*target, "--apply")
+        installed = self.copilot.read_bytes()
+        self.assertTrue(installed.startswith(personal + b"\r\n\r\n" + w.BEGIN))
+        self.assertEqual(installed.count(w.BEGIN), 1)
+        self.assertIn(w.sources()["short.md"].replace(b"\n", b"\r\n"), installed)
+        self.assertEqual(self.copilot_skill.read_bytes(), w.sources()["SKILL.md"])
+        self.assertIn("インストール済み", self.cli(*target, "--action", "status"))
+        self.cli(*target, "--apply")
+        self.assertEqual(len(storage.backups(self.layout)), 1)
+        self.cli(*target, "--action", "uninstall", "--apply")
+        self.assertEqual(self.copilot.read_bytes(), personal)
+        self.assertFalse(self.copilot_skill.parent.exists())
+        backup = storage.backups(self.layout)[0]
+        self.cli(*target, "--action", "restore", "--backup-id", backup, "--apply")
+        self.assertEqual(self.copilot.read_bytes(), installed)
+        self.assertEqual(self.copilot_skill.read_bytes(), w.sources()["SKILL.md"])
+        self.assertEqual(self.skill.read_bytes(), before[self.skill])
+        self.assertFalse(self.agents.exists() or self.claude.exists() or self.gemini.exists())
+
+    def test_copilot_conflict_stops_all_targets(self):
+        self.cli("--target", "codex", "--apply")
+        put(self.copilot, b"personal\n" + w.BEGIN + b"\nmy rules\n" + w.END + b"\n")
+        before = self.snapshot()
+        for action in ("install", "uninstall"):
+            self.assertIn("copilot", self.cli("--action", action, "--apply", success=False))
+            self.assertEqual(self.snapshot(), before)
+
     def test_menu_cancel_and_accept(self):
         self.cli("--menu", input_text="1\nn\n0\n")
         self.assertFalse(self.home.exists())
@@ -90,17 +129,33 @@ class Installer(unittest.TestCase):
         self.assertTrue(self.skill.exists())
 
     def test_target_environment_and_isolation(self):
-        custom = self.home / "other"
-        with patch.dict(os.environ, {"CODEX_HOME": str(custom / "c"),
-                                     "CLAUDE_CONFIG_DIR": str(custom / "a")}):
-            self.execute(layout=w.Layout(self.home, False))
-            self.assertFalse(self.agents.exists() or self.claude.exists())
-            self.assertIn(w.BEGIN, (custom / "c/AGENTS.md").read_bytes())
-            self.assertIn(w.BEGIN, (custom / "a/CLAUDE.md").read_bytes())
-            self.assertTrue((custom / "a/skills" / w.NAME / "SKILL.md").exists())
-            self.assertTrue(self.skill.exists())
-            self.cli("--apply")
-            self.assertTrue(self.agents.exists() and self.claude.exists())
+        custom = self.base / "other"
+        self.config.update(CODEX_HOME=str(custom / "c"), CLAUDE_CONFIG_DIR=str(custom / "a"),
+                           COPILOT_HOME=str(custom / "p"))
+        self.cli("--apply", isolated=False)
+        for default in (".codex", ".claude", ".copilot"):
+            self.assertFalse((self.base / default).exists())
+        for rule in ("c/AGENTS.md", "a/CLAUDE.md", "p/copilot-instructions.md"):
+            self.assertIn(w.BEGIN, (custom / rule).read_bytes())
+        for directory in (custom / "a", custom / "p", self.base / ".agents"):
+            self.assertTrue((directory / "skills" / w.NAME / "SKILL.md").exists())
+        self.cli("--apply")
+        for path in (self.agents, self.claude, self.copilot, self.copilot_skill):
+            self.assertTrue(path.exists())
+
+    def test_overlapping_skill_directories_only_block_affected_targets(self):
+        self.config["COPILOT_HOME"] = str(self.base / ".agents")
+        for target in ("all", "copilot", "codex"):
+            result = self.cli("--target", target, "--apply", isolated=False, success=False)
+            self.assertIn("COPILOT_HOME", result)
+        self.assertFalse(any(self.base.iterdir()))
+        self.cli("--target", "claude", "--apply", isolated=False)
+        self.assertTrue((self.base / ".claude/CLAUDE.md").exists())
+
+    def test_unselected_copilot_home_does_not_prevent_codex_install(self):
+        self.config["COPILOT_HOME"] = "~no-such-copilot-user"
+        self.cli("--target", "codex", "--apply", isolated=False)
+        self.assertTrue((self.base / ".codex/AGENTS.md").exists())
 
     def test_whitespace_override_and_switch(self):
         spaces = "  \t　\r\n".encode()
@@ -271,6 +326,8 @@ class Installer(unittest.TestCase):
             self.execute()
             self.assertTrue(self.skill.read_bytes().endswith(b"new release\n"))
             self.assertIn(b"new rule", self.agents.read_bytes())
+            self.assertTrue(self.copilot_skill.read_bytes().endswith(b"new release\n"))
+            self.assertIn(b"new rule", self.copilot.read_bytes())
             self.assertTrue(set(first) < set(storage.backups(self.layout)))
             self.agents.write_bytes(self.agents.read_bytes().replace(b"new rule", b"user rule"))
             self.assertTrue(w.plan(self.layout).errors)
