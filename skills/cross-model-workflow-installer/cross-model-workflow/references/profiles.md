@@ -10,6 +10,7 @@
 | Claude Code | Opus 5.5 / `high` | 別の GPT-6.3 Astra / `xhigh` | 別の Opus 5.5 / `high` または条件を満たす親自身 | GPT-6.3 Astra / `max`、Gemini 4 Neon / `high` |
 | Antigravity | Gemini 4 Carbon / `high` | 別の GPT-6.3 Astra / `xhigh` | 別の Opus 5.5 / `high` | GPT-6.3 Astra / `max`、Opus 5.5 / `high` |
 
+- 「親」欄の Astra と Opus の推論量は既定値である。どちらもほかの推論量で親を務められる。
 - 既存のルールに沿った色や余白の小変更も通常の実装に含める。親が Astra でも別セッションを使う。
 - UI、画面の状態管理、操作体験、複数の層にまたがる仕様の不確実性のいずれかが主な難所なら Opus を選ぶ。例は保存失敗時にフォームの入力を保持して再試行する変更。[親が編集できる条件](../SKILL.md#変更単位と書き手を決める)を守る。
 - 局所的な相談は親と相談員1人、後戻りの難しい判断は親と相談員2人で行う。各相談員には同じ根拠を渡し、読み取り専用で独立に分析させる。既定では Carbon は親だけを、Neon は相談だけを担当する。

@@ -78,12 +78,13 @@ class RoutingTests(unittest.TestCase):
                 skill = self.home / client / "skills" / NAME
                 instructions = (self.home / rules).read_text(encoding="utf-8")
                 guide = (skill / "SKILL.md").read_text(encoding="utf-8")
+                # Only Carbon requires a specific effort to act as the parent.
+                existing = "Codex の GPT-6.3 Astra、Claude Code の Opus 5.5、"
+                self.assertIn("description: " + existing, guide)
                 self.assertRegex(guide, r"description: .*Antigravity の Gemini 4 Carbon / high.*親")
                 for text in (instructions, guide):
                     parents = text.partition("新しい案件")[2].split("。", 1)[0]
-                    self.assertIn("Codex の GPT-6.3 Astra / `ultra`", parents)
-                    self.assertIn("Claude Code の Opus 5.5 / `high`", parents)
-                    self.assertIn("Antigravity の Gemini 4 Carbon / `high`", parents)
+                    self.assertIn(existing + "Antigravity の Gemini 4 Carbon / `high`", parents)
                     self.assertNotIn("Neon", parents)
                     self.assertIn("ほかのモデルを自動で親にしない", text)
                     self.assertRegex(text, r"Gemini 4 Neon[^。]*相談だけ")

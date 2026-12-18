@@ -1,12 +1,12 @@
 ---
 name: cross-model-workflow
-description: Codex の GPT-6.3 Astra / ultra、Claude Code の Opus 5.5 / high、Antigravity の Gemini 4 Carbon / high のいずれかが親として実装を引き受けたら、最初の実装編集の前に必ず使う。相談、設計、実装準備から実装に移る場合も使う。実装前の段階で分担や別モデルへの委譲を行うときにも使う。親セッションの管理、書き手への委譲、独立レビュー、人によるマージを扱う。
+description: Codex の GPT-6.3 Astra、Claude Code の Opus 5.5、Antigravity の Gemini 4 Carbon / high のいずれかが親として実装を引き受けたら、最初の実装編集の前に必ず使う。相談、設計、実装準備から実装に移る場合も使う。実装前の段階で分担や別モデルへの委譲を行うときにも使う。親セッションの管理、書き手への委譲、独立レビュー、人によるマージを扱う。
 ---
 <!-- cross-model-workflow:managed-skill -->
 
 # Codex、Claude Code、Antigravity の共通開発手順
 
-新しい案件では、Codex の GPT-6.3 Astra / `ultra`、Claude Code の Opus 5.5 / `high`、Antigravity の Gemini 4 Carbon / `high` のいずれかで依頼を直接受けたセッションだけを親にする。ほかのモデルを自動で親にしない。Gemini 4 Neon は既定で相談だけを担当する。
+新しい案件では、Codex の GPT-6.3 Astra、Claude Code の Opus 5.5、Antigravity の Gemini 4 Carbon / `high` のいずれかで依頼を直接受けたセッションだけを親にする。ほかのモデルを自動で親にしない。Gemini 4 Neon は既定で相談だけを担当する。
 
 既存の親と役割を明記した委譲票を受け取ったセッションは、人が貼り付けて起動した場合も子として担当の成果を親へ返す。親は依頼の範囲、分担、差分の回収、検証、ユーザーへの報告を担当する。担当を選ぶときは[モデルと実行環境の設定](references/profiles.md)を使う。親は[モデルごとの依頼例](references/prompting.md)の該当箇所を参照し、相手の役割に必要な条件だけを渡す。
 

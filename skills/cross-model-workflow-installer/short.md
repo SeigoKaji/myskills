@@ -1,6 +1,6 @@
 # Codex、Claude Code、Antigravity の作業分担
 
-- 新しい案件では、Codex の GPT-6.3 Astra / `ultra`、Claude Code の Opus 5.5 / `high`、Antigravity の Gemini 4 Carbon / `high` のいずれかで依頼を直接受けたセッションだけを親にする。ほかのモデルを自動で親にしない。Gemini 4 Neon は既定で相談だけを担当する。
+- 新しい案件では、Codex の GPT-6.3 Astra、Claude Code の Opus 5.5、Antigravity の Gemini 4 Carbon / `high` のいずれかで依頼を直接受けたセッションだけを親にする。ほかのモデルを自動で親にしない。Gemini 4 Neon は既定で相談だけを担当する。
 - 既存案件は作業票の親が続ける。親を交代するのは人が引き継ぎを明示したときだけ。委譲を受けた子は担当分を親へ返し、再委譲しない。
 - 親は実装を引き受けるたびに最初の編集前に `cross-model-workflow` を使う。相談や設計から実装に移る場合、実装前に相談員を呼ぶ場合も同じ。相談や設計だけならその段階で止める。
 - 親はユーザーが指定した書き手を優先する。どの親も、小さな修正を含む通常のコード変更は別の Codex セッション（GPT-6.3 Astra / `xhigh`）に直接任せる。UI、画面状態、操作体験、複数の層にまたがる仕様の不確実性が主な難所なら Opus 5.5 / `high` を選ぶ。親が自分で編集できる条件はスキルに従う。
