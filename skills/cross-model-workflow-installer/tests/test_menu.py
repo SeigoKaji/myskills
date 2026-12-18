@@ -41,7 +41,8 @@ class MenuTests(unittest.TestCase):
             out = self.cli(*flags, answers="1\ny\n")
             self.assertIn("Codex", out)
             self.assertIn("Claude Code", out)
-            self.assertEqual(out.count("未インストール"), 2)
+            self.assertIn("Antigravity", out)
+            self.assertEqual(out.count("未インストール"), 3)
             self.assertIn("CREATE", out)
             self.assertNotIn("操作を選んで", out)
             self.assertFalse(self.home.exists())
@@ -58,7 +59,7 @@ class MenuTests(unittest.TestCase):
         rules.parent.mkdir(parents=True)
         rules.write_bytes(b"personal\n")
         out = self.cli("--action", "status")
-        self.assertEqual(out.count("未インストール"), 2)
+        self.assertEqual(out.count("未インストール"), 3)
         self.assertIn("初めて追記", out)
         self.assertEqual(rules.read_bytes(), b"personal\n")
 

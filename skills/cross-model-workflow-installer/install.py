@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Codex と Claude Code の cross-model-workflow を管理します。"""
+"""Codex、Claude Code、Antigravity の cross-model-workflow を管理します。"""
 
 import argparse
 import sys
@@ -48,6 +48,8 @@ def parse_args():
 
 def show_status(plan):
     print(f"\nCross Model Workflow 管理ツール  配布版 {workflow.VERSION}")
+    for warning in plan.warnings:
+        print(f"  注意  {warning}")
     for client, state in plan.status.items():
         print(f"  {client:12}  {state}")
 

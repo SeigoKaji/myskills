@@ -131,15 +131,19 @@ class WorkflowTests(unittest.TestCase):
 
     def test_manual_edits_in_rules_and_reference_require_opt_in(self):
         self.apply()
+        _, (gemini,) = self.layout.clients["Antigravity"]
+        gemini.write_bytes(b"personal\n" + w.BEGIN + b"\ncustom\n" + w.END)
         self.profile.write_bytes(b"changed")
         self.rules.write_bytes(b"keep\n" + w.BEGIN + b"\ncustom\n" + w.END)
         for action in ("install", "uninstall"):
             plan = w.plan(self.layout, action)
             self.assertIn("手動変更", plan.status["Codex"])
-            for path in (self.profile, self.rules):
+            self.assertIn("手動変更", plan.status["Antigravity"])
+            for path in (self.profile, self.rules, gemini):
                 self.assertTrue(any(str(path) in error for error in plan.errors))
         self.apply("uninstall", replace=True)
         self.assertEqual(self.rules.read_bytes(), b"keep\n")
+        self.assertEqual(gemini.read_bytes(), b"personal\n")
 
     def test_force_cannot_claim_another_skill_or_unknown_record_targets(self):
         self.apply()
@@ -152,12 +156,53 @@ class WorkflowTests(unittest.TestCase):
         (self.skill / "SKILL.md").write_bytes(b"another skill")
         self.assertEqual(w.plan(self.layout, "uninstall", True).status["Codex"], "競合")
 
+    def test_antigravity_update_uninstall_and_restore_preserve_personal_rules(self):
+        skill, (rules,) = self.layout.clients["Antigravity"]
+        personal = codecs.BOM_UTF8 + "自分の指示\r\n末尾に改行なし".encode()
+        rules.parent.mkdir()
+        rules.write_bytes(personal)
+        previous = w.sources()
+        previous["short.md"] = b"old rules\n"
+        with mock.patch.object(w, "sources", return_value=previous):
+            self.apply()
+        self.assertIn("更新あり", w.plan(self.layout).status["Antigravity"])
+        self.apply()
+        installed = rules.read_bytes()
+        self.assertTrue(installed.startswith(personal + b"\r\n\r\n" + w.BEGIN))
+        self.assertNotIn(b"old rules", installed)
+        self.assertIsNone(self.apply())
+        backup = self.apply("uninstall")
+        self.assertFalse(skill.exists())
+        self.assertEqual(rules.read_bytes(), personal)
+        self.assertIsNone(self.apply("uninstall"))
+        storage.apply(self.layout, storage.restore_plan(self.layout, backup), "restore")
+        self.assertEqual(rules.read_bytes(), installed)
+        self.assertIsNone(self.apply())
+
+    def test_two_client_backup_still_restores_only_the_original_targets(self):
+        skill, (rules,) = self.layout.clients.pop("Antigravity")
+        with mock.patch.object(w, "VERSION", "1.0.1"):
+            old_backup = self.apply()
+        self.layout = w.Layout(self.home, isolated=True)
+        self.assertEqual(w.plan(self.layout).status["Antigravity"], "未インストール")
+        upgrade = self.apply()
+        self.assertTrue(skill.is_dir())
+        storage.apply(self.layout, storage.restore_plan(self.layout, upgrade), "restore")
+        self.assertFalse(skill.exists() or rules.exists())
+        self.assertEqual(json.loads(self.record.read_bytes())["version"], "1.0.1")
+        rules.parent.mkdir(exist_ok=True)
+        rules.write_bytes(b"personal")
+        storage.apply(self.layout, storage.restore_plan(self.layout, old_backup), "restore")
+        self.assertFalse(self.skill.exists())
+        self.assertEqual(rules.read_bytes(), b"personal")
+
     def test_shared_directory_and_isolated_layout(self):
         env = {"CLAUDE_CONFIG_DIR": str(self.home / ".agents"), "CODEX_HOME": str(self.home / "custom")}
         with mock.patch.dict(os.environ, env):
             self.assertEqual(w.Layout(self.home, True).targets, self.layout.targets)
             self.layout = w.Layout(self.home, False)
-            self.assertEqual(self.layout.skill_dirs, {self.skill})
+            gemini_skill, _ = self.layout.clients["Antigravity"]
+            self.assertEqual(self.layout.skill_dirs, {self.skill, gemini_skill})
             custom = self.home / "custom/AGENTS.md"
             claude = self.home / ".agents/CLAUDE.md"
             custom.parent.mkdir()

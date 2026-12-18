@@ -1,4 +1,4 @@
-"""Read-only inspection and change planning for both workflow clients."""
+"""Read-only inspection and change planning for workflow clients."""
 import codecs
 import hashlib
 import json
@@ -7,14 +7,15 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from storage import Change, read_file
+from storage import Change, file_stat, read_file
 
 
 HERE = Path(__file__).resolve().parent
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 NAME = "cross-model-workflow"
 RECORD = ".cross-model-workflow.json"
 FILES = ("SKILL.md", "references/profiles.md", "references/prompting.md")
+INSTRUCTION_NAMES = {"AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "GEMINI.md"}
 OWNER = b"<!-- cross-model-workflow:managed-skill -->"
 BEGIN_TAG = b"cross-model-workflow:begin"
 END_TAG = b"cross-model-workflow:end"
@@ -57,11 +58,15 @@ class Layout:
         self.home = home
         codex = config_dir(".codex", "CODEX_HOME")
         claude = config_dir(".claude", "CLAUDE_CONFIG_DIR")
+        gemini = home / ".gemini"
         self.clients = {
             "Codex": (home / ".agents" / "skills" / NAME,
                       (codex / "AGENTS.override.md", codex / "AGENTS.md")),
             "Claude Code": (claude / "skills" / NAME, (claude / "CLAUDE.md",)),
+            "Antigravity": (gemini / "config" / "skills" / NAME, (gemini / "GEMINI.md",)),
         }
+        self.aliases = (gemini / "antigravity-cli" / "skills" / NAME / "SKILL.md",
+                        gemini / "skills" / NAME / "SKILL.md")
         self.skill_dirs = {directory for directory, _ in self.clients.values()}
         # Neither backup contents nor installed metadata can add a target.
         self.targets = {d / name for d in self.skill_dirs for name in (*FILES, RECORD)}
@@ -74,6 +79,7 @@ class Plan:
     status: dict = field(default_factory=dict)
     changes: list = field(default_factory=list)
     errors: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)
 
 
 def digest(data):
@@ -101,7 +107,7 @@ def parse_record(path, data):
         if (record["name"] == NAME and not set(record) - {"name", "version", "sha256", "originals"}
                 and re.fullmatch(r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}", version)
                 and isinstance(hashes, dict) and set(hashes) == set(LEGACY)
-                and isinstance(originals, dict) and set(originals) <= {"AGENTS.md", "AGENTS.override.md", "CLAUDE.md"}
+                and isinstance(originals, dict) and set(originals) <= INSTRUCTION_NAMES
                 and all(re.fullmatch(r"[0-9a-f]{64}", h) for h in (*hashes.values(), *originals.values()))):
             return version, hashes, originals
     except (KeyError, TypeError, ValueError, AttributeError):
@@ -184,7 +190,7 @@ def inspect_client(directory, paths, payload, hashes, install, shared):
     record_path = directory / RECORD
     record = read_file(record_path)
     version, previous, originals = parse_record(record_path, record.data)
-    # Codex and Claude may share a skill directory but have separate rule files.
+    # Clients may share a skill directory but have separate rule files.
     originals = shared.setdefault(directory, originals)
     files = {name: read_file(directory / name) for name in FILES}
     skill = files["SKILL.md"].data
@@ -273,6 +279,13 @@ def plan(layout, action="install", replace_modified=False):
     payload = sources()
     hashes = {name: digest(data) for name, data in payload.items()}
     result = Plan()
+    if action == "install":
+        for alias in layout.aliases:
+            try:
+                if file_stat(alias) is not None:
+                    result.warnings.append(f"Antigravity CLI で別の同名スキルが優先されます。{alias}")
+            except (OSError, ValueError):
+                result.warnings.append(f"Antigravity CLI の同名スキルの有無を確認できません。{alias}")
     changes = {}
     shared = {}
     for client, (directory, paths) in layout.clients.items():

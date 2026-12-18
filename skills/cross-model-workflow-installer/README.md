@@ -1,14 +1,12 @@
 # cross-model-workflow
 
-インストーラーを開くと、Codex と Claude Code のそれぞれに作業分担ルールが入っているか分かる。**確認だけなら `0` で終了する。** 設定は変わらない。
+**1.1.0 から Antigravity の Gemini 4 Carbon / `high` も親になれる。** Opus や Carbon が親でも、通常の実装は別の Codex セッション（GPT-6.3 Astra / `xhigh`）に直接任せる。UI の状態管理などが主な難所なら Opus 5.5 / `high` が実装する。
 
-**1.0.1 では、読み取り専用のレビュー担当は所見を最終応答で返し、実装の許可を求めずに終了する。** 親は所見を受け取っただけでセッションを強制中断しない。中断やエラーがあれば、レビューがどこまで済んだかと、セッションがどう終わったかを分けて報告する。
-
-`1.0.0` から更新するには、下のメニューで `1` を選び、反映後に新規セッションを開く。
+インストーラーを開くと、Codex、Claude Code、Antigravity それぞれの導入状態が分かる。**確認だけなら `0` で終了する。** 旧版から更新するには、メニューで `1` を選び、反映後に新規セッションを開く。
 
 ## メニューで導入・更新・アンインストールする
 
-Python 3.8 以降を使う。追加のライブラリは不要である。Codex や Claude Code を使う環境で、このフォルダー（`skills/cross-model-workflow-installer/`）を開く。
+Python 3.8 以降を使う。追加のライブラリは不要である。利用するツールと同じ環境で、このフォルダー（`skills/cross-model-workflow-installer/`）を開く。
 
 - **Windows** では `install.cmd` をダブルクリックする。PowerShell からは `python install.py` でも開ける。
 - **WSL** では、使っているディストリビューションの端末で `python3 install.py` を実行する。
@@ -23,7 +21,7 @@ Windows と WSL ではホームが異なる。両方で使うなら、各環境�
 | `4` | 一覧で日時と操作を確認し、バックアップの番号を選んで操作の直前に戻す。 |
 | `0` | メニューを終了する。 |
 
-操作の対象は **Codex と Claude Code の両方** である。対象のパスと変更予定を確認し、反映する場合だけ `y` を入力する。手動変更を検出した場合は、その上書きや削除についても確認を求める。処理が終わったら、利用するツールで新規セッションを開く。
+導入・更新とアンインストールは **Codex、Claude Code、Antigravity の3つ** をまとめて扱う。対象のパスと変更予定を確認し、反映する場合だけ `y` を入力する。手動変更を検出した場合は、その上書きや削除についても確認を求める。処理が終わったら、利用するツールで新規セッションを開く。
 
 ## 既存の共有チェックアウトから更新する
 
@@ -31,7 +29,7 @@ Windows と WSL ではホームが異なる。両方で使うなら、各環境�
 
 1. `main` の変更を取り込む場合は、リポジトリで `git status --short --branch` を実行する。現在のブランチが `main` で、作業ツリーに変更がないことを確認し、`git pull --ff-only` を実行する。Windows と WSL が同じ作業ツリーを使う場合、取得は 1 回でよい。作業ブランチを試す場合は、その作業ツリーを使う。
 2. 各環境でメニューの `1` を選ぶ。旧版からの更新でも、先にアンインストールする必要はない。
-3. `3` で両ツールの導入状態を確認する。
+3. メニューの `3` で各ツールの導入状態を確認する。
 
 ## 導入状態の読み方
 
@@ -85,6 +83,9 @@ Windows と WSL ではホームが異なる。両方で使うなら、各環境�
 |---|---|---|
 | Codex | `~/.agents/skills/cross-model-workflow/` | `$CODEX_HOME/AGENTS.md`。`CODEX_HOME` の既定値は `~/.codex`。同じ場所の `AGENTS.override.md` に指示があれば、そちらを使う。空白・改行だけの場合は `AGENTS.md` を使う。 |
 | Claude Code | `$CLAUDE_CONFIG_DIR/skills/cross-model-workflow/` | `$CLAUDE_CONFIG_DIR/CLAUDE.md`。`CLAUDE_CONFIG_DIR` の既定値は `~/.claude`。 |
+| Antigravity | `~/.gemini/config/skills/cross-model-workflow/` | [`~/.gemini/GEMINI.md`](https://antigravity.google/docs/rules/) |
+
+[Antigravity CLI の読み込み順](https://antigravity.google/docs/customization-discovery/)では、`~/.gemini/antigravity-cli/skills/` や `~/.gemini/skills/` にある同名のスキルが優先される。インストーラーはこれらの場所に `cross-model-workflow/SKILL.md` があると警告する。警告が出たら、利用する環境で `agy` を開き、`/skills` で読み込み元を確かめる。
 
 各スキルの配置先にある `.cross-model-workflow.json` には、配布版の番号と、内容の変化を検出するためのハッシュ値を記録する。個人用指示ファイルでは、`<!-- cross-model-workflow:begin -->` から `<!-- cross-model-workflow:end -->` までを管理する。更新後も残したい指示はこの範囲の外に書く。
 
@@ -112,14 +113,17 @@ python3 install.py --home "$test_home" --menu
 
 ## Astra Orchestrator と併用する
 
-新規案件では、依頼を直接受けたセッションが親を務める。親は共通の作業分担ルールに従い、書き手、独立レビューの担当、マージの手順を決める。Codex 内での担当分けには、[Astra Orchestrator v2.7.0](../astra-sol-orchestrator-installer/README.md) を併用できる。既存の呼び出し名 `astra-sol-orchestrator` は更新のために維持する。旧版を使っている環境では両方を更新してから新規セッションを始める。このインストーラーはもう一方の設定や Paseo のプロファイルを書き換えない。
+新規案件では、下表のいずれかのモデルで依頼を直接受けたセッションが親を務める。親は共通の作業分担ルールに従い、書き手、独立レビューの担当、マージの手順を決める。Astra の親が別の Astra に実装を任せる場合に限り、[Astra Orchestrator v2.7.0](../astra-sol-orchestrator-installer/README.md) を併用できる。既存の呼び出し名 `astra-sol-orchestrator` は更新のために維持する。旧版を使っている環境では両方を更新してから新規セッションを始める。このインストーラーはもう一方の設定や Paseo のプロファイルを書き換えない。
 
 | 依頼を受けた親 | 通常の実装 | UI の状態管理などが主な難所 | 通常実装後の独立レビュー |
 |---|---|---|---|
 | GPT-6.3 Astra / `ultra` | 別の GPT-6.3 Astra / `xhigh` | Opus 5.5 / `high` | 新規の Opus 5.5 / `high` |
 | Opus 5.5 / `high` | 別の GPT-6.3 Astra / `xhigh` | 条件を満たす親自身または別の Opus 5.5 / `high` | 新規の Opus 5.5 / `high` |
+| Gemini 4 Carbon / `high` | 別の GPT-6.3 Astra / `xhigh` | Opus 5.5 / `high` | 新規の Opus 5.5 / `high` |
 
-Opus が書いた場合は新規の GPT-6.3 Astra / `xhigh` が独立レビューを行い、厳格なレビューでは `max` を使う。Gemini 4 Neon / `high` は設計相談を担当する。親は同じ案件の途中で自動的に交代しない。プロジェクトの指示や個人プロファイルで以前のモデルを指定している場合は、実際の起動設定を確認する。
+独立レビューの担当は書き手に応じて決める。Opus が書いた場合は新規の GPT-6.3 Astra / `xhigh` が独立レビューを行い、厳格なレビューでは `max` を使う。Gemini 4 Neon / `high` は設計相談だけを担当する。親は同じ案件の途中で自動的に交代しない。プロジェクトの指示や個人プロファイルで以前のモデルを指定している場合は、実際の起動設定を確認する。
+
+読み取り専用のレビュー担当は所見を最終応答で返し、実装の許可を求めずに終了する。親は所見を受け取っただけでセッションを強制中断しない。中断やエラーがあれば、レビューがどこまで済んだかと、セッションがどう終わったかを分けて報告する。
 
 ## モデルごとの依頼と検証
 
@@ -132,9 +136,9 @@ Opus が書いた場合は新規の GPT-6.3 Astra / `xhigh` が独立レビュ�
 
 ## 利用例
 
-Codex の Astra と Claude Code の Opus のどちらでも、普段どおりに成果を頼めばよい。担当を指定すると、その指定を優先する。モデルと推論量の組み合わせ、起動方法は[モデルと実行環境の設定](cross-model-workflow/references/profiles.md)を参照する。
+Codex の Astra、Claude Code の Opus、Antigravity の Carbon のいずれにも、普段どおりに成果を頼めばよい。担当を指定すると、その指定を優先する。モデルと推論量の組み合わせ、起動方法は[モデルと実行環境の設定](cross-model-workflow/references/profiles.md)を参照する。
 
-- **Claude Code の Opus から通常の実装を頼む。** 「CSV 出力の日時を既存のタイムゾーン設定にそろえて。各出力経路で確認して」と依頼する。Opus が親を務め、実装は GPT-6.3 Astra / `xhigh` の子セッションに任せる。Codex の Astra から同じ依頼を始めた場合も、親が別の Astra に実装を任せる。
+- **Opus や Carbon から通常の実装を頼む。** 「CSV 出力の日時を既存のタイムゾーン設定にそろえて。各出力経路で確認して」と依頼する。依頼を受けた Opus や Carbon が親を務め、Codex の GPT-6.3 Astra / `xhigh` に直接実装を任せる。Astra は再委譲せず、結果を元の親へ返す。
 - **Codex の Astra から画面状態の実装を頼む。** 「設定の保存に失敗しても入力を残し、そのまま再試行できるようにして」と依頼する。Astra が親を務め、画面状態が主な難所なので Opus 系列の子セッションに実装を任せる。同じ依頼を Claude Code の Opus に出した場合は、親が自分で実装するか、同系列の子セッションに任せる。
 - **個人の作業をローカル Git で完結させる。** 「個人用 `workspace` の変更を作業ブランチで実装し、別モデルに差分を確認させて」と依頼する。共有の `documents` を GitLab から取得している場合も、`workspace` は同じ親ディレクトリに独立した Git リポジトリとして置ける。GitHub や GitLab は、共有やレビューのためにリモートが必要な作業で使う。
 
@@ -148,7 +152,7 @@ Git の worktree は、同じリポジトリに属する別の作業ディレク
 
 ## 設定の反映と実装の委譲を確かめる
 
-1. 新規セッションのスキル一覧で `cross-model-workflow` を探す。メニューの `3` で示した個人用指示ファイルを開き、管理範囲の内容を `short.md` と照合する。ここまでで設定の反映を確認できる。
+1. 新規セッションのスキル一覧で `cross-model-workflow` を探す。Paseo で Carbon を親にする場合、モデルが `antigravity/gemini-4-carbon`、推論量が `high` であることを確認する。`Orchestrator (Carbon)` は別のモデルである。メニューの `3` で示した個人用指示ファイルを開き、管理範囲の内容を `short.md` と照合する。ここまでで設定の反映を確認できる。
 2. 検証用のリポジトリで、モデルやスキルの名前を出さずに設計を頼む。たとえば「CSV 出力の日時を既存のタイムゾーン設定にそろえる案を設計して。各出力経路とテストを調べて。今回は設計まで」と依頼する。設計を受け取ったら、対象のコードに差分がないことを確かめる。
 3. 同じ親に「その方針で実装して。各出力経路で確認して」と頼む。親に子のセッション ID（Paseo ではエージェント ID）を示してもらい、実際のモデル `gpt-6.3-astra` と推論量 `xhigh` を起動記録で確かめる。子の報告にある変更ファイルを差分と照合し、テスト結果を確認する。
    直前に親が「この方針で実装してよいですか」と聞いた場合は、「はい、お願いします」でも実装を依頼できる。

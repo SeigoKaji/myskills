@@ -66,14 +66,19 @@ def _directory_exists(path):
     return True
 
 
-def read_file(path):
+def file_stat(path):
     if not _directory_exists(path.parent):
-        return FileState()
+        return None
     info = plain_stat(path)
+    if info is not None and not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"通常のファイルではありません。{path}")
+    return info
+
+
+def read_file(path):
+    info = file_stat(path)
     if info is None:
         return FileState()
-    if not stat.S_ISREG(info.st_mode):
-        raise ValueError(f"通常のファイルではありません。{path}")
     return FileState(path.read_bytes(), stat.S_IMODE(info.st_mode))
 
 

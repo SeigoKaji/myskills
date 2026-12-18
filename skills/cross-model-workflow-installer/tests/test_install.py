@@ -32,16 +32,16 @@ class InstallerTests(unittest.TestCase):
         path.write_bytes(data)
         return path
 
-    def test_preview_and_install_both_clients(self):
+    def test_preview_and_install_all_clients(self):
         self.run_installer()
         self.assertEqual(list(self.target_home.iterdir()), [])
         self.run_installer("--apply")
-        for client in [".agents", ".claude"]:
+        for client in [".agents", ".claude", ".gemini/config"]:
             installed = self.target_home / client / "skills" / NAME
             for source in (PACKAGE / NAME).rglob("*.md"):
                 target = installed / source.relative_to(PACKAGE / NAME)
                 self.assertEqual(target.read_bytes(), source.read_bytes())
-        for rules in [".codex/AGENTS.md", ".claude/CLAUDE.md"]:
+        for rules in [".codex/AGENTS.md", ".claude/CLAUDE.md", ".gemini/GEMINI.md"]:
             data = (self.target_home / rules).read_bytes()
             self.assertEqual(data.count(BEGIN), 1)
             self.assertEqual(data.count(END), 1)
@@ -71,11 +71,24 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(BEGIN, active.read_bytes())
         self.assertTrue(active.read_bytes().startswith(b"Existing Codex instructions\n"))
 
+    def test_antigravity_cli_alternate_skills_are_reported_and_left_alone(self):
+        aliases = [self.put(f".gemini/{folder}/{NAME}/SKILL.md", b"personal")
+                   for folder in ("antigravity-cli/skills", "skills")]
+        preview = self.run_installer("--dry-run").decode("utf-8")
+        for path in aliases:
+            self.assertIn(str(path), preview)
+        self.run_installer("--apply")
+        self.run_installer("--action", "uninstall", "--apply")
+        for path in aliases:
+            self.assertEqual(path.read_bytes(), b"personal")
+
     def test_conflicts_leave_other_targets_untouched(self):
         cases = [
             (".claude/CLAUDE.md", b"user text\n" + BEGIN + b"\n"),
             (".codex/AGENTS.md", b"\x82\xa0\r\n"),
             (f".claude/skills/{NAME}/SKILL.md", b"unrelated skill\n"),
+            (".gemini/GEMINI.md", b"user text\n" + END + b"\n"),
+            (f".gemini/config/skills/{NAME}/SKILL.md", b"unrelated skill\n"),
         ]
         for relative, data in cases:
             with self.subTest(relative=relative), tempfile.TemporaryDirectory() as isolated:

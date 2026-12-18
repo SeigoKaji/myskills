@@ -9,6 +9,11 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "cross-model-workflow"
+CLIENTS = (
+    (".agents", ".codex/AGENTS.md"),
+    (".claude", ".claude/CLAUDE.md"),
+    (".gemini/config", ".gemini/GEMINI.md"),
+)
 
 
 class RoutingTests(unittest.TestCase):
@@ -27,8 +32,8 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout)
         return proc.stdout.decode("utf-8")
 
-    def test_upgrade_removes_legacy_model_from_both_managed_blocks(self):
-        paths = [self.home / ".codex/AGENTS.md", self.home / ".claude/CLAUDE.md"]
+    def test_upgrade_removes_legacy_model_from_all_managed_blocks(self):
+        paths = [self.home / rules for _, rules in CLIENTS]
         for p in paths:
             p.parent.mkdir()
             p.write_bytes(b"personal\n<!-- cross-model-workflow:begin -->\nGPT-6.2 Sol\n"
@@ -42,9 +47,9 @@ class RoutingTests(unittest.TestCase):
             self.assertIn("GPT-6.3 Astra / `xhigh`", text)
         self.assertNotRegex(self.install(), r"CREATE|UPDATE")
 
-    def test_both_clients_receive_read_only_review_instructions(self):
+    def test_all_clients_receive_read_only_review_instructions(self):
         self.install("--apply")
-        for client, rules in ((".agents", ".codex/AGENTS.md"), (".claude", ".claude/CLAUDE.md")):
+        for client, rules in CLIENTS:
             with self.subTest(client=client):
                 skill = self.home / client / "skills" / NAME
                 instructions = (self.home / rules).read_text(encoding="utf-8")
@@ -66,24 +71,56 @@ class RoutingTests(unittest.TestCase):
                 self.assertIn("interrupt: false", profiles)
                 self.assertRegex(profiles, r"ede_diagnostic[^。]*判断できない")
 
-    def test_profiles_for_both_entry_points(self):
-        for parent in ("Codex", "Claude Code"):
-            rows = [line.split("|") for line in self.profiles.splitlines() if line.startswith("| " + parent + " |")]
-            self.assertEqual(len(rows), 1)
-            row = rows[0]
-            self.assertIn("GPT-6.3 Astra / `xhigh`", row[3])
-            self.assertIn("Opus 5.5 / `high`", row[4])
-            self.assertIn("Gemini 4 Neon / `high`", row[5])
-            if parent == "Codex":
-                self.assertIn("GPT-6.3 Astra / `ultra`", row[2])
-                self.assertIn("Opus 5.5 / `high`", row[5])
-            else:
-                self.assertIn("Opus 5.5 / `high`", row[2])
-                self.assertIn("GPT-6.3 Astra / `max`", row[5])
+    def test_installed_rules_restrict_parents_and_delegate_to_codex(self):
+        self.install("--apply")
+        for client, rules in CLIENTS:
+            with self.subTest(client=client):
+                skill = self.home / client / "skills" / NAME
+                instructions = (self.home / rules).read_text(encoding="utf-8")
+                guide = (skill / "SKILL.md").read_text(encoding="utf-8")
+                self.assertRegex(guide, r"description: .*Antigravity の Gemini 4 Carbon / high.*親")
+                for text in (instructions, guide):
+                    parents = text.partition("新しい案件")[2].split("。", 1)[0]
+                    self.assertIn("Codex の GPT-6.3 Astra / `ultra`", parents)
+                    self.assertIn("Claude Code の Opus 5.5 / `high`", parents)
+                    self.assertIn("Antigravity の Gemini 4 Carbon / `high`", parents)
+                    self.assertNotIn("Neon", parents)
+                    self.assertIn("ほかのモデルを自動で親にしない", text)
+                    self.assertRegex(text, r"Gemini 4 Neon[^。]*相談だけ")
+                    self.assertRegex(text, r"通常のコード変更[^。]*別の Codex[^。]*Astra / `xhigh`[^。]*直接")
+                self.assertIn("再委譲しない", instructions)
+                self.assertIn("他の担当を起動せず", guide)
+                self.assertEqual((skill / "references/profiles.md").read_text(encoding="utf-8"), self.profiles)
+
+    def profile_rows(self, heading):
+        table = self.profiles.partition(f"| {heading} |")[2].partition("\n\n")[0]
+        return [[cell.strip() for cell in row.strip("|").split("|")] for row in table.splitlines()[2:]]
+
+    def test_profiles_for_all_entry_points(self):
+        opus = "Opus 5.5 / `high`"
+        astra = "GPT-6.3 Astra / `max`"
+        neon = "Gemini 4 Neon / `high`"
+        expected = {
+            "Codex": ("GPT-6.3 Astra / `ultra`", [opus, neon]),
+            "Claude Code": (opus, [astra, neon]),
+            "Antigravity": ("Gemini 4 Carbon / `high`", [astra, opus]),
+        }
+        rows = self.profile_rows("入口")
+        self.assertCountEqual([row[0] for row in rows], expected.keys())
+        for client, parent, normal, ui, advisors in rows:
+            with self.subTest(client=client):
+                self.assertEqual(parent, expected[client][0])
+                self.assertEqual(normal, "別の GPT-6.3 Astra / `xhigh`")
+                self.assertIn("別の " + opus, ui)
+                self.assertEqual("親自身" in ui, client == "Claude Code")
+                self.assertNotRegex(ui, "Carbon|Neon")
+                self.assertCountEqual(advisors.split("、"), expected[client][1])
 
     def test_reviewers_are_from_a_different_family(self):
-        self.assertIn("| GPT-6.3 Astra | Opus 5.5 / `high` | Opus 5.5 / `high` |", self.profiles)
-        self.assertIn("| Opus 5.5 | GPT-6.3 Astra / `xhigh` | GPT-6.3 Astra / `max` |", self.profiles)
+        self.assertCountEqual(self.profile_rows("書き手"), [
+            ["GPT-6.3 Astra", "Opus 5.5 / `high`", "Opus 5.5 / `high`"],
+            ["Opus 5.5", "GPT-6.3 Astra / `xhigh`", "GPT-6.3 Astra / `max`"],
+        ])
         self.assertIn("別系列の独立レビューに数えない", (ROOT / NAME / "SKILL.md").read_text(encoding="utf-8"))
 
     def test_no_legacy_routes_in_installed_files_and_no_broken_references(self):
@@ -95,13 +132,15 @@ class RoutingTests(unittest.TestCase):
                 if ref.startswith(("https://", "#")):
                     continue
                 self.assertTrue((path.parent / ref.split("#", 1)[0]).is_file(), ref)
-        for client in (".agents", ".claude"):
+        for client, _ in CLIENTS:
             skill = self.home / client / "skills" / NAME
             examples = (skill / "references/prompting.md").read_text(encoding="utf-8")
             for heading in ("GPT-6.3 Astra", "Claude Opus 5.5", "Gemini 4 Neon"):
                 self.assertIn("## " + heading, examples)
 
     def test_paseo_and_direct_cli_agree_on_target(self):
+        self.assertRegex(self.profiles, r"親の `provider` に `antigravity/gemini-4-carbon`、"
+                                        r"`settings\.thinkingOptionId` に `high`")
         for field in ("provider/model", "settings.thinkingOptionId", "initialPrompt",
                       "workspaceId", "list_profiles", "list_models", "inspect_provider",
                       "gpt-6.3-astra", 'model_reasoning_effort="xhigh"'):
