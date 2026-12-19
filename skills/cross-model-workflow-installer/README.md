@@ -1,5 +1,7 @@
 # cross-model-workflow
 
+**1.1.1 で [Paseo v0.22.0 の購読方式](cross-model-workflow/references/profiles.md#paseo-で委譲する場合)に対応した。** 結果を待つ場合は、新しい担当の通知を起動時に購読する。既存の担当の結果を待つ場合は、追加依頼の前に購読を確認する。旧版の Paseo での動作は未確認である。
+
 **1.1.0 から Antigravity の Gemini 4 Carbon / `high` も親になれる。** Opus や Carbon が親でも、通常の実装は別の Codex セッション（GPT-6.3 Astra / `xhigh`）に直接任せる。UI の状態管理などが主な難所なら Opus 5.5 / `high` が実装する。
 
 インストーラーを開くと、Codex、Claude Code、Antigravity それぞれの導入状態が分かる。**確認だけなら `0` で終了する。** 旧版から更新するには、メニューで `1` を選び、反映後に新規セッションを開く。
@@ -134,7 +136,7 @@ python3 install.py --home "$test_home" --menu
 - [OpenAI の GPT-6.3 ガイド](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra#prompting-best-practices)を参考に、完了条件と裁量の範囲を伝え、根拠に基づく再検討を求める。
 - [Claude Opus 5.5 へのプロンプティング](https://platform.claude.com/docs/ja/build-with-claude/prompt-engineering/prompting-claude-opus-5-5)を参考に、無人実行の途中報告と完了を区別する。
 - [Gemini 4 Neon の開発者ガイド](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-4-neon?hl=ja)と[エージェントの指示設計](https://ai.google.dev/gemini-api/docs/prompting-strategies#agentic-workflows)を参考に、計画の前提と見直し条件を求める。
-- [Paseo の MCP 仕様](https://paseo.sh/docs/mcp)で起動時のモデル、推論量、ワークスペース、結果の取得方法を確認できる。
+- [Paseo の MCP 仕様](https://paseo.sh/docs/mcp)で起動時のモデル、推論量、ワークスペースを確認できる。通知の購読と結果の確認手順は [PR #13335](https://github.com/getpaseo/paseo/pull/13335) と [v0.22.0 の実装](https://github.com/getpaseo/paseo/blob/v0.22.0/packages/server/src/server/agent/tools/paseo-tools.ts)に基づく。
 
 ## 利用例
 

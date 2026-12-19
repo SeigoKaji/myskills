@@ -129,6 +129,7 @@ class RoutingTests(unittest.TestCase):
         for path in self.home.rglob("*.md"):
             text = path.read_text(encoding="utf-8").replace("astra-sol-orchestrator", "")
             self.assertNotRegex(text, r"(?i)\bsol\b|sol_xhigh_|gpt-6\.2|gpt-6\.1")
+            self.assertNotIn("notifyOnFinish", text, path)
             for ref in re.findall(r"\]\(([^)]+)\)", text):
                 if ref.startswith(("https://", "#")):
                     continue
@@ -138,6 +139,13 @@ class RoutingTests(unittest.TestCase):
             examples = (skill / "references/prompting.md").read_text(encoding="utf-8")
             for heading in ("GPT-6.3 Astra", "Claude Opus 5.5", "Gemini 4 Neon"):
                 self.assertIn("## " + heading, examples)
+
+    def test_paseo_subscriptions_for_new_and_existing_agents(self):
+        for field in ("create_agent", "detached: false", "subscribe: true", "subscribe: false",
+                      "subscribed: false", "unsubscribe_agent", "get_agent_status", "get_agent_activity"):
+            self.assertIn(f"`{field}`", self.profiles)
+        self.assertRegex(self.profiles, r"(?s)`list_agent_subscriptions\(\{\}\)`.*`serverId`.*`agentId`"
+                                        r".*未購読[^。]*`subscribe_agent`.*`send_agent_prompt`.*`subscribed`")
 
     def test_paseo_and_direct_cli_agree_on_target(self):
         self.assertRegex(self.profiles, r"親の `provider` に `antigravity/gemini-4-carbon`、"
