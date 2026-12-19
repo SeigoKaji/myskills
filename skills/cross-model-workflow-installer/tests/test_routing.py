@@ -71,6 +71,27 @@ class RoutingTests(unittest.TestCase):
                 self.assertIn("interrupt: false", profiles)
                 self.assertRegex(profiles, r"ede_diagnostic[^。]*判断できない")
 
+    def test_all_clients_require_human_approval_and_parent_execution(self):
+        self.install("--apply")
+        for client, rules in CLIENTS:
+            with self.subTest(client=client):
+                skill = self.home / client / "skills" / NAME
+                instructions = (self.home / rules).read_text(encoding="utf-8")
+                guide = (skill / "SKILL.md").read_text(encoding="utf-8")
+                self.assertRegex(instructions, r"「人によるマージ」[^。]*最終判断")
+                for text in (instructions, guide):
+                    self.assertRegex(text, r"人が[^。]*明示的に承認[^。]*親がマージ")
+                    self.assertIn("子はマージしない", text)
+                    self.assertIn("結果を確認して報告", text)
+                    self.assertIn("再度の承認は求めない", text)
+                    self.assertRegex(text, r"人に SHA の入力[^。]*実行を求めない")
+                    self.assertRegex(text, r"承認後[^。]*変わ[^。]*止め[^。]*再承認")
+                    self.assertRegex(text, r"マージ、`push`、PR・MR の作成[^。]*個別")
+                    self.assertIn("--ff-only", text)
+                    self.assertNotRegex(text, r"人が(?:マージする|別々に統合|統合先のブランチで)|マージは人が行う")
+                self.assertIn("git merge --ff-only <レビュー済みのSHA>", guide)
+                self.assertRegex(guide, r"実行直前に[^。]*レビュー済みの SHA[^。]*先端 SHA[^。]*照合")
+
     def test_installed_rules_restrict_parents_and_delegate_to_codex(self):
         self.install("--apply")
         for client, rules in CLIENTS:

@@ -1,5 +1,7 @@
 # cross-model-workflow
 
+**1.2.0 から、どの変更をどこにマージするかは人が決め、承認した範囲を親がマージする。** 人が SHA を入力したり、コマンドを実行したりする必要はない。マージ、`push`、PR・MR の作成はそれぞれ承認が必要で、一度に依頼できる。
+
 **1.1.1 で [Paseo v0.22.0 の購読方式](cross-model-workflow/references/profiles.md#paseo-で委譲する場合)に対応した。** 結果を待つ場合は、新しい担当の通知を起動時に購読する。既存の担当の結果を待つ場合は、追加依頼の前に購読を確認する。旧版の Paseo での動作は未確認である。
 
 **1.1.0 から Antigravity の Gemini 4 Carbon / `high` も親になれる。** Opus や Carbon が親でも、通常の実装は別の Codex セッション（GPT-6.3 Astra / `xhigh`）に直接任せる。UI の状態管理などが主な難所なら Opus 5.5 / `high` が実装する。
@@ -117,7 +119,7 @@ python3 install.py --home "$test_home" --menu
 
 ## Astra Orchestrator と併用する
 
-新規案件では、下表のいずれかのモデルで依頼を直接受けたセッションが親を務める。Astra と Opus は、表に示した既定の推論量以外でも親になれる。親は共通の作業分担ルールに従い、書き手、独立レビューの担当、マージの手順を決める。Astra の親が別の Astra に実装を任せる場合に限り、[Astra Orchestrator v2.7.0](../astra-sol-orchestrator-installer/README.md) を併用できる。既存の呼び出し名 `astra-sol-orchestrator` は更新のために維持する。旧版を使っている環境では両方を更新してから新規セッションを始める。このインストーラーはもう一方の設定や Paseo のプロファイルを書き換えない。
+新規案件では、下表のいずれかのモデルで依頼を直接受けたセッションが親を務める。Astra と Opus は、表に示した既定の推論量以外でも親になれる。親は共通の作業分担ルールに従い、書き手と独立レビューの担当を決める。Astra Orchestrator の「人によるマージ」は、人がマージの可否を最終判断することを指す。Astra の親が別の Astra に実装を任せる場合に限り、[Astra Orchestrator v2.7.0](../astra-sol-orchestrator-installer/README.md) を併用できる。既存の呼び出し名 `astra-sol-orchestrator` は更新のために維持する。旧版を使っている環境では両方を更新してから新規セッションを始める。このインストーラーはもう一方の設定や Paseo のプロファイルを書き換えない。
 
 | 依頼を受けた親 | 通常の実装 | UI の状態管理などが主な難所 | 通常実装後の独立レビュー |
 |---|---|---|---|
@@ -152,7 +154,9 @@ Codex の Astra、Claude Code の Opus、Antigravity の Carbon のいずれに�
 | `workspace/` | 個人用のローカル Git リポジトリ |
 | `workspace-task/` | `workspace` の作業用 worktree |
 
-Git の worktree は、同じリポジトリに属する別の作業ディレクトリである。作業先を `workspace` と同じ階層に置くなら、`workspace` のルートから `git worktree add -b task/example ../workspace-task HEAD` を実行する。起点は現在のコミットなので、先にブランチと `git status --short` を確認する。未使用のディレクトリとブランチ名を選ぶ。親ディレクトリも Git 管理下にある場合は、worktree を置く前に親リポジトリでの追跡状態を確認する。作業後は、人がレビューの結果を確認し、レビュー済みのコミットを元のローカルブランチにマージする。
+Git の worktree は、同じリポジトリに属する別の作業ディレクトリである。作業先を `workspace` と同じ階層に置くなら、`workspace` のルートから `git worktree add -b task/example ../workspace-task HEAD` を実行する。起点は現在のコミットなので、先にブランチと `git status --short` を確認する。未使用のディレクトリとブランチ名を選ぶ。親ディレクトリも Git 管理下にある場合は、worktree を置く前に親リポジトリでの追跡状態を確認する。
+
+たとえば、親が `workspace` の変更内容、レビュー済みの SHA、テストとレビューの結果を示したら、「その変更をローカルの `main` にマージして」と頼める。親はレビュー済みの SHA を `--ff-only` で取り込み、結果を確認して報告する。この依頼だけでは `push` しない。最初の依頼で同じ範囲のマージを承認済みなら、再度の確認は不要である。承認後に対象や差分、取り込み先が変わった場合は、親が必要な検証をやり直し、人に再承認を求める。
 
 ## 設定の反映と実装の委譲を確かめる
 
