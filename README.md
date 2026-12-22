@@ -7,7 +7,7 @@
 | [報告書作成エージェント](skills/report-writer/README.md) | Microsoft 365 Copilot Chat の Agent Builder | 添付資料やOneDrive・SharePointから選んだ資料をもとに、Word・Excelの報告書に記入する。 |
 | [実験報告書と納品用ファイルの作成](skills/report-writer/README.md#github-copilot-で実験報告書と納品用ファイルを作る) | GitHub Copilot | 実験記録から図入りのExcel報告書を作る。採用した実験の再現に必要なファイルだけを別のフォルダーにコピーできる。 |
 | [日本語の技術文書と連絡文の作成・推敲](skills/writing-technical-japanese-installer/README.md) | Codex、Claude Code、Antigravity、GitHub Copilot | 複数のプロジェクトで同じ作文ルールを使う。数値や条件を原文と照合し、事実と推測を分けて書く。 |
-| [Codex、Claude Code、Antigravity の作業分担](skills/cross-model-workflow-installer/README.md) | Codex、Claude Code、Antigravity | GPT-6.3 Astra、Claude Opus 5.5、Gemini 4 Carbon / `high` のどれが親でも、通常の実装は別の Codex セッション（Astra / `xhigh`）に直接任せる。 |
+| [Codex、Claude Code、Antigravity の作業分担](skills/cross-model-workflow-installer/README.md) | Codex、Claude Code、Antigravity | GPT-6.3 Astra、Claude Opus 5.6、Gemini 4 Carbon / `high` のどれが親でも、通常の実装は別の Codex セッション（Astra / `xhigh`）に直接任せる。 |
 | [Astra Orchestrator v2.7.0](skills/astra-sol-orchestrator-installer/README.md) | Codex | 親と子の全担当に GPT-6.3 Astra を使う。旧版からの移行・復元に対応する。 |
 
 **GitHub Copilot用の報告書ZIP**（`github-copilot-experiment-report.zip`）には作文スキルも入っている。報告書の作成・推敲だけなら、個人用の設定は不要。

@@ -9,6 +9,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "cross-model-workflow"
+OPUS = "Opus 5.6"
+OPUS_HIGH = OPUS + " / `high`"
+LEGACY_OPUS = r"(?i)opus 5\.5|claude-opus-5-5"
 CLIENTS = (
     (".agents", ".codex/AGENTS.md"),
     (".claude", ".claude/CLAUDE.md"),
@@ -37,6 +40,7 @@ class RoutingTests(unittest.TestCase):
         for p in paths:
             p.parent.mkdir()
             p.write_bytes(b"personal\n<!-- cross-model-workflow:begin -->\nGPT-6.2 Sol\n"
+                          b"Opus 5.5 / `high` (claude/claude-opus-5-5)\n"
                           b"<!-- cross-model-workflow:end -->\nkeep\n")
         self.install("--apply")
         for p in paths:
@@ -45,6 +49,8 @@ class RoutingTests(unittest.TestCase):
             self.assertTrue(text.endswith("\nkeep\n"))
             self.assertNotIn("6.2", text)
             self.assertIn("GPT-6.3 Astra / `xhigh`", text)
+            self.assertNotRegex(text, LEGACY_OPUS, p)
+            self.assertIn(OPUS_HIGH, text, p)
         self.assertNotRegex(self.install(), r"CREATE|UPDATE")
 
     def test_all_clients_receive_read_only_review_instructions(self):
@@ -56,7 +62,7 @@ class RoutingTests(unittest.TestCase):
                 guide = (skill / "SKILL.md").read_text(encoding="utf-8")
                 profiles = (skill / "references/profiles.md").read_text(encoding="utf-8")
                 prompts = (skill / "references/prompting.md").read_text(encoding="utf-8")
-                opus = prompts.split("## Claude Opus 5.5", 1)[1].split("\n## ", 1)[0]
+                opus = prompts.partition("## Claude " + OPUS)[2].partition("\n## ")[0]
                 review = opus.partition("**独立レビュー例**")[2]
                 for text in (instructions, review):
                     self.assertIn("読み取り専用", text)
@@ -104,7 +110,7 @@ class RoutingTests(unittest.TestCase):
                 instructions = (self.home / rules).read_text(encoding="utf-8")
                 guide = (skill / "SKILL.md").read_text(encoding="utf-8")
                 # Only Carbon requires a specific effort to act as the parent.
-                existing = "Codex の GPT-6.3 Astra、Claude Code の Opus 5.5、"
+                existing = f"Codex の GPT-6.3 Astra、Claude Code の {OPUS}、"
                 self.assertIn("description: " + existing, guide)
                 self.assertRegex(guide, r"description: .*Antigravity の Gemini 4 Carbon / high.*親")
                 for text in (instructions, guide):
@@ -114,6 +120,7 @@ class RoutingTests(unittest.TestCase):
                     self.assertIn("ほかのモデルを自動で親にしない", text)
                     self.assertRegex(text, r"Gemini 4 Neon[^。]*相談だけ")
                     self.assertRegex(text, r"通常のコード変更[^。]*別の Codex[^。]*Astra / `xhigh`[^。]*直接")
+                    self.assertIn(OPUS_HIGH, text)
                 self.assertIn("再委譲しない", instructions)
                 self.assertIn("他の担当を起動せず", guide)
                 self.assertEqual((skill / "references/profiles.md").read_text(encoding="utf-8"), self.profiles)
@@ -123,13 +130,12 @@ class RoutingTests(unittest.TestCase):
         return [[cell.strip() for cell in row.strip("|").split("|")] for row in table.splitlines()[2:]]
 
     def test_profiles_for_all_entry_points(self):
-        opus = "Opus 5.5 / `high`"
         astra = "GPT-6.3 Astra / `max`"
         neon = "Gemini 4 Neon / `high`"
         expected = {
-            "Codex": ("GPT-6.3 Astra / `ultra`", [opus, neon]),
-            "Claude Code": (opus, [astra, neon]),
-            "Antigravity": ("Gemini 4 Carbon / `high`", [astra, opus]),
+            "Codex": ("GPT-6.3 Astra / `ultra`", [OPUS_HIGH, neon]),
+            "Claude Code": (OPUS_HIGH, [astra, neon]),
+            "Antigravity": ("Gemini 4 Carbon / `high`", [astra, OPUS_HIGH]),
         }
         rows = self.profile_rows("入口")
         self.assertCountEqual([row[0] for row in rows], expected.keys())
@@ -137,15 +143,15 @@ class RoutingTests(unittest.TestCase):
             with self.subTest(client=client):
                 self.assertEqual(parent, expected[client][0])
                 self.assertEqual(normal, "別の GPT-6.3 Astra / `xhigh`")
-                self.assertIn("別の " + opus, ui)
+                self.assertIn("別の " + OPUS_HIGH, ui)
                 self.assertEqual("親自身" in ui, client == "Claude Code")
                 self.assertNotRegex(ui, "Carbon|Neon")
                 self.assertCountEqual(advisors.split("、"), expected[client][1])
 
     def test_reviewers_are_from_a_different_family(self):
         self.assertCountEqual(self.profile_rows("書き手"), [
-            ["GPT-6.3 Astra", "Opus 5.5 / `high`", "Opus 5.5 / `high`"],
-            ["Opus 5.5", "GPT-6.3 Astra / `xhigh`", "GPT-6.3 Astra / `max`"],
+            ["GPT-6.3 Astra", OPUS_HIGH, OPUS_HIGH],
+            [OPUS, "GPT-6.3 Astra / `xhigh`", "GPT-6.3 Astra / `max`"],
         ])
         self.assertIn("別系列の独立レビューに数えない", (ROOT / NAME / "SKILL.md").read_text(encoding="utf-8"))
 
@@ -154,6 +160,7 @@ class RoutingTests(unittest.TestCase):
         for path in self.home.rglob("*.md"):
             text = path.read_text(encoding="utf-8").replace("astra-sol-orchestrator", "")
             self.assertNotRegex(text, r"(?i)\bsol\b|sol_xhigh_|gpt-6\.2|gpt-6\.1")
+            self.assertNotRegex(text, LEGACY_OPUS, path)
             self.assertNotIn("notifyOnFinish", text, path)
             for ref in re.findall(r"\]\(([^)]+)\)", text):
                 if ref.startswith(("https://", "#")):
@@ -162,7 +169,7 @@ class RoutingTests(unittest.TestCase):
         for client, _ in CLIENTS:
             skill = self.home / client / "skills" / NAME
             examples = (skill / "references/prompting.md").read_text(encoding="utf-8")
-            for heading in ("GPT-6.3 Astra", "Claude Opus 5.5", "Gemini 4 Neon"):
+            for heading in ("GPT-6.3 Astra", "Claude " + OPUS, "Gemini 4 Neon"):
                 self.assertIn("## " + heading, examples)
 
     def test_paseo_subscriptions_for_new_and_existing_agents(self):
@@ -173,6 +180,8 @@ class RoutingTests(unittest.TestCase):
                                         r".*未購読[^。]*`subscribe_agent`.*`send_agent_prompt`.*`subscribed`")
 
     def test_paseo_and_direct_cli_agree_on_target(self):
+        self.assertRegex(self.profiles, r"`provider`[^。\n]*`claude/claude-opus-5-6`"
+                                        r"[^。\n]*`settings\.thinkingOptionId`[^。\n]*`high`")
         self.assertRegex(self.profiles, r"親の `provider` に `antigravity/gemini-4-carbon`、"
                                         r"`settings\.thinkingOptionId` に `high`")
         for field in ("provider/model", "settings.thinkingOptionId", "initialPrompt",

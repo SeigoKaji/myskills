@@ -2,13 +2,13 @@
 
 ## 書き手の選び方
 
-ユーザーが担当を指定した場合はその指定を優先する。指定がなければ、次の表で依頼を受けた親に対応する書き手と相談員を選ぶ。ここでいう Astra は GPT-6.3 Astra（Codex の ID は `gpt-6.3-astra`）、Opus は Claude Opus 5.5、Carbon は Gemini 4 Carbon、Neon は Gemini 4 Neon を指す。表示名が同じ場合も実行時のモデルと推論量を確かめる。
+ユーザーが担当を指定した場合はその指定を優先する。指定がなければ、次の表で依頼を受けた親に対応する書き手と相談員を選ぶ。ここでいう Astra は GPT-6.3 Astra（Codex の ID は `gpt-6.3-astra`）、Opus は Claude Opus 5.6、Carbon は Gemini 4 Carbon、Neon は Gemini 4 Neon を指す。表示名が同じ場合も実行時のモデルと推論量を確かめる。
 
 | 入口 | 親 | 通常の実装 | UI などの例外 | 相談員の候補 |
 |---|---|---|---|---|
-| Codex | GPT-6.3 Astra / `ultra` | 別の GPT-6.3 Astra / `xhigh` | 別の Opus 5.5 / `high` | Opus 5.5 / `high`、Gemini 4 Neon / `high` |
-| Claude Code | Opus 5.5 / `high` | 別の GPT-6.3 Astra / `xhigh` | 別の Opus 5.5 / `high` または条件を満たす親自身 | GPT-6.3 Astra / `max`、Gemini 4 Neon / `high` |
-| Antigravity | Gemini 4 Carbon / `high` | 別の GPT-6.3 Astra / `xhigh` | 別の Opus 5.5 / `high` | GPT-6.3 Astra / `max`、Opus 5.5 / `high` |
+| Codex | GPT-6.3 Astra / `ultra` | 別の GPT-6.3 Astra / `xhigh` | 別の Opus 5.6 / `high` | Opus 5.6 / `high`、Gemini 4 Neon / `high` |
+| Claude Code | Opus 5.6 / `high` | 別の GPT-6.3 Astra / `xhigh` | 別の Opus 5.6 / `high` または条件を満たす親自身 | GPT-6.3 Astra / `max`、Gemini 4 Neon / `high` |
+| Antigravity | Gemini 4 Carbon / `high` | 別の GPT-6.3 Astra / `xhigh` | 別の Opus 5.6 / `high` | GPT-6.3 Astra / `max`、Opus 5.6 / `high` |
 
 - 「親」欄の Astra と Opus の推論量は既定値である。どちらもほかの推論量で親を務められる。
 - 既存のルールに沿った色や余白の小変更も通常の実装に含める。親が Astra でも別セッションを使う。
@@ -25,8 +25,8 @@ Opus または Carbon が親なら、通常の実装は Codex の Astra に直�
 
 | 書き手 | 通常の独立レビュー | 認証・決済・不可逆な移行などの厳格な独立レビュー |
 |---|---|---|
-| GPT-6.3 Astra | Opus 5.5 / `high` | Opus 5.5 / `high` |
-| Opus 5.5 | GPT-6.3 Astra / `xhigh` | GPT-6.3 Astra / `max` |
+| GPT-6.3 Astra | Opus 5.6 / `high` | Opus 5.6 / `high` |
+| Opus 5.6 | GPT-6.3 Astra / `xhigh` | GPT-6.3 Astra / `max` |
 
 同じ Astra 系列の検証者や第二意見は内部検証を担う。独立レビューが未実施なら、理由と未確認の範囲を報告する。
 
@@ -37,6 +37,8 @@ Opus または Carbon が親なら、通常の実装は Codex の Astra に直�
 ### 新しい担当を起動する
 
 新しい案件を Carbon から始めるときは、親の `provider` に `antigravity/gemini-4-carbon`、`settings.thinkingOptionId` に `high` を指定する。`Orchestrator (Carbon)`（`gemini-pro-orchestrator`）は別のモデルである。
+
+Opus 5.6 に委譲するときは、`provider` に `claude/claude-opus-5-6`、`settings.thinkingOptionId` に `high` を指定する。
 
 1. 対象ホストとワークスペースを確かめる。`list_profiles` の注記と利用枠を読み、必要なモデル、推論量、権限を満たすプロファイルを選ぶ。古い設定が残る場合は `list_models` と `inspect_provider` で実行できる組み合わせを調べる。モデルの自動選択や別のオーケストレーターを経由して書き手が変わる設定は使わない。
 2. 現在のツール定義を確認する。`create_agent` の `provider` に `provider/model`、`settings.thinkingOptionId` に確認した推論量の ID を渡す。使える設定だけを付ける。プロファイルの注記は選択用で、個別の委譲票は `initialPrompt` に入れる。相談員とレビュアーには読み取り専用の権限を設定し、所見を最終応答で返して終了するよう委譲票に明記する。書き手には専用 worktree の `workspaceId` と担当ファイルを明示する。

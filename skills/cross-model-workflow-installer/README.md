@@ -1,10 +1,12 @@
 # cross-model-workflow
 
+**1.3.0 では、Claude Code の担当に Opus 5.6 を指定する。** 推論量 `high` はこのプロジェクトの既定値である。役割や権限は変わらず、既存案件は作業票の親が続ける。インストーラーはモデルや推論量の起動設定を変更しない。
+
 **1.2.0 から、どの変更をどこにマージするかは人が決め、承認した範囲を親がマージする。** 人が SHA を入力したり、コマンドを実行したりする必要はない。マージ、`push`、PR・MR の作成はそれぞれ承認が必要で、一度に依頼できる。
 
 **1.1.1 で [Paseo v0.22.0 の購読方式](cross-model-workflow/references/profiles.md#paseo-で委譲する場合)に対応した。** 結果を待つ場合は、新しい担当の通知を起動時に購読する。既存の担当の結果を待つ場合は、追加依頼の前に購読を確認する。旧版の Paseo での動作は未確認である。
 
-**1.1.0 から Antigravity の Gemini 4 Carbon / `high` も親になれる。** Opus や Carbon が親でも、通常の実装は別の Codex セッション（GPT-6.3 Astra / `xhigh`）に直接任せる。UI の状態管理などが主な難所なら Opus 5.5 / `high` が実装する。
+**1.1.0 から Antigravity の Gemini 4 Carbon / `high` も親になれる。** Opus や Carbon が親でも、通常の実装は別の Codex セッション（GPT-6.3 Astra / `xhigh`）に直接任せる。UI の状態管理などが主な難所なら Opus が実装する。
 
 インストーラーを開くと、Codex、Claude Code、Antigravity それぞれの導入状態が分かる。**確認だけなら `0` で終了する。** 旧版から更新するには、メニューで `1` を選び、反映後に新規セッションを開く。
 
@@ -123,9 +125,9 @@ python3 install.py --home "$test_home" --menu
 
 | 依頼を受けた親 | 通常の実装 | UI の状態管理などが主な難所 | 通常実装後の独立レビュー |
 |---|---|---|---|
-| GPT-6.3 Astra / `ultra` | 別の GPT-6.3 Astra / `xhigh` | Opus 5.5 / `high` | 新規の Opus 5.5 / `high` |
-| Opus 5.5 / `high` | 別の GPT-6.3 Astra / `xhigh` | 条件を満たす親自身または別の Opus 5.5 / `high` | 新規の Opus 5.5 / `high` |
-| Gemini 4 Carbon / `high` | 別の GPT-6.3 Astra / `xhigh` | Opus 5.5 / `high` | 新規の Opus 5.5 / `high` |
+| GPT-6.3 Astra / `ultra` | 別の GPT-6.3 Astra / `xhigh` | Opus 5.6 / `high` | 新規の Opus 5.6 / `high` |
+| Opus 5.6 / `high` | 別の GPT-6.3 Astra / `xhigh` | 条件を満たす親自身または別の Opus 5.6 / `high` | 新規の Opus 5.6 / `high` |
+| Gemini 4 Carbon / `high` | 別の GPT-6.3 Astra / `xhigh` | Opus 5.6 / `high` | 新規の Opus 5.6 / `high` |
 
 独立レビューの担当は書き手に応じて決める。Opus が書いた場合は新規の GPT-6.3 Astra / `xhigh` が独立レビューを行い、厳格なレビューでは `max` を使う。Gemini 4 Neon / `high` は設計相談だけを担当する。親は同じ案件の途中で自動的に交代しない。プロジェクトの指示や個人プロファイルで以前のモデルを指定している場合は、実際の起動設定を確認する。
 
@@ -136,7 +138,9 @@ python3 install.py --home "$test_home" --menu
 [委譲例](cross-model-workflow/references/prompting.md)は次の公式資料を参考にした。このリポジトリの分担や推論量は利用環境に合わせた設定である。
 
 - [OpenAI の GPT-6.3 ガイド](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra#prompting-best-practices)を参考に、完了条件と裁量の範囲を伝え、根拠に基づく再検討を求める。
-- [Claude Opus 5.5 へのプロンプティング](https://platform.claude.com/docs/ja/build-with-claude/prompt-engineering/prompting-claude-opus-5-5)を参考に、無人実行の途中報告と完了を区別する。
+- [Opus 5.6 の活用法](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/)に沿って、目的、合否の判定方法、検証の範囲を伝え、実装方法は任せる。複数の資料を渡すときは食い違いの報告も求める。
+- [Opus 5.6 のプロンプトガイド](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6)に沿って、既存の指示は問題が見つかった箇所だけ調整する。API 向けの文例は Claude Code にそのまま追加せず、見た目の仕上げが重要なときだけ依頼に明記する。
+- [Claude Code のベストプラクティス](https://code.claude.com/docs/en/best-practices)に沿って、実行したテストのコマンドと結果や、実際の画面での確認結果を求める。レビューでは差分とテストを仕様に照らす。
 - [Gemini 4 Neon の開発者ガイド](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-4-neon?hl=ja)と[エージェントの指示設計](https://ai.google.dev/gemini-api/docs/prompting-strategies#agentic-workflows)を参考に、計画の前提と見直し条件を求める。
 - [Paseo の MCP 仕様](https://paseo.sh/docs/mcp)で起動時のモデル、推論量、ワークスペースを確認できる。通知の購読と結果の確認手順は [PR #13335](https://github.com/getpaseo/paseo/pull/13335) と [v0.22.0 の実装](https://github.com/getpaseo/paseo/blob/v0.22.0/packages/server/src/server/agent/tools/paseo-tools.ts)に基づく。
 
@@ -162,7 +166,9 @@ Git の worktree は、同じリポジトリに属する別の作業ディレク
 
 ## 設定の反映と実装の委譲を確かめる
 
-1. 新規セッションのスキル一覧で `cross-model-workflow` を探す。Paseo で Carbon を親にする場合、モデルが `antigravity/gemini-4-carbon`、推論量が `high` であることを確認する。`Orchestrator (Carbon)` は別のモデルである。メニューの `3` で示した個人用指示ファイルを開き、管理範囲の内容を `short.md` と照合する。ここまでで設定の反映を確認できる。
+1. 新規セッションのスキル一覧で `cross-model-workflow` を探す。メニューの `3` で示した個人用指示ファイルを開き、管理範囲の内容を `short.md` と照合する。
+   - Paseo で Opus に委譲したら、委譲先の `get_agent_status` で `snapshot.model` が `claude-opus-5-6`、`snapshot.effectiveThinkingOptionId` が `high` であることを確認する。
+   - Paseo で Carbon を親にする場合、モデルが `antigravity/gemini-4-carbon`、推論量が `high` であることを確認する。`Orchestrator (Carbon)` は別のモデルである。
 2. 検証用のリポジトリで、モデルやスキルの名前を出さずに設計を頼む。たとえば「CSV 出力の日時を既存のタイムゾーン設定にそろえる案を設計して。各出力経路とテストを調べて。今回は設計まで」と依頼する。設計を受け取ったら、対象のコードに差分がないことを確かめる。
 3. 同じ親に「その方針で実装して。各出力経路で確認して」と頼む。親に子のセッション ID（Paseo ではエージェント ID）を示してもらい、実際のモデル `gpt-6.3-astra` と推論量 `xhigh` を起動記録で確かめる。子の報告にある変更ファイルを差分と照合し、テスト結果を確認する。
    直前に親が「この方針で実装してよいですか」と聞いた場合は、「はい、お願いします」でも実装を依頼できる。

@@ -45,7 +45,7 @@ class CoexistenceTests(unittest.TestCase):
         self.assertNotIn("gpt-6.2", rules.lower())
         self.assertNotIn("sol_xhigh_", rules)
         self.assertIn("astra_xhigh_worker", rules)
-        self.assertIn("Opus 5.5", rules)
+        self.assertIn("Opus 5.6 / `high`", rules)
         claude = (self.home / ".claude/CLAUDE.md").read_text(encoding="utf-8")
         self.assertIn("GPT-6.3 Astra", claude)
         self.assertNotIn("BEGIN astra-sol-orchestrator", claude)

@@ -1,6 +1,6 @@
 # v2.7.0 の参照資料
 
-2026年12月12日に更新。推論量の割り当て、子の上限、担当の分け方はこのパッケージの運用方針です。
+次の表は2026年12月12日時点のものです。推論量の割り当て、子の上限、担当の分け方はこのパッケージの運用方針です。
 
 | 資料 | 反映した点 |
 |---|---|
@@ -9,4 +9,8 @@
 | [Codex のサブエージェント](https://learn.chatgpt.com/docs/agent-configuration/subagents) | 担当ごとの TOML、親から継承する権限、起動した子の確認方法。 |
 | [Codex 設定リファレンス](https://developers.openai.com/codex/config-reference/) | 親と子の既定モデル、推論量、同時実行上限を指定する設定キーの参照先。 |
 
-併用する場合の Opus 5.5 と Gemini 4 Neon の資料は[共通手順の参照先](../../cross-model-workflow-installer/README.md#モデルごとの依頼と検証)にまとめました。[旧版の検証結果](TEST-REPORT-v2.6.0.md)と[変更履歴](../CHANGELOG.md)には、旧モデルと旧担当の名前も残しています。
+[旧版の検証結果](TEST-REPORT-v2.6.0.md)と[変更履歴](../CHANGELOG.md)には、旧モデルと旧担当の名前も残しています。
+
+## 現行の共通手順
+
+Opus 5.6 と Gemini 4 Neon の資料は[共通手順の参照先](../../cross-model-workflow-installer/README.md#モデルごとの依頼と検証)にまとめました。
