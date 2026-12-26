@@ -1,6 +1,10 @@
 # cross-model-workflow
 
-**1.3.0 では、Claude Code の担当に Opus 5.6 を指定する。** 推論量 `high` はこのプロジェクトの既定値である。役割や権限は変わらず、既存案件は作業票の親が続ける。インストーラーはモデルや推論量の起動設定を変更しない。
+**1.4.0 では、Astra の親に [`persistent` を選べる](cross-model-workflow/references/profiles.md#astra-の親を選ぶ)。** 並行調査や分担には既定の `ultra` が向く。`persistent` は長い作業を工程ごとに検証しながら進めるときに向く。対応環境でセッションごとに選ぶと、途中の指示を反映して同じターンで作業を続けられる。トークンの消費量が増える場合がある。
+
+このインストーラーはモデルや推論量の起動設定を変更しない。既存案件は作業票の親が続ける。どの設定でも、親は書き手とレビュアーを明示的に指定し、許可された段階と範囲を守る。
+
+**1.3.0 から、Claude Code の担当に Opus 5.6 を指定する。** 推論量 `high` はこのプロジェクトの既定値である。
 
 **1.2.0 から、どの変更をどこにマージするかは人が決め、承認した範囲を親がマージする。** 人が SHA を入力したり、コマンドを実行したりする必要はない。マージ、`push`、PR・MR の作成はそれぞれ承認が必要で、一度に依頼できる。
 
@@ -81,7 +85,7 @@ Windows と WSL ではホームが異なる。両方で使うなら、各環境�
 
 **復元**では、選んだ操作を取り消す。たとえば更新前の版を使うには、更新時のバックアップを選ぶ。インストーラーは変更前のファイルを `~/.cross-model-workflow/backups/<ID>.json` に自動保存する。個人用指示を変更するときはファイル全体を暗号化せずに保存するため、バックアップの公開や共有は避ける。
 
-復元対象のファイルが操作の直前とも直後とも異なる場合は、復元を中止する。たとえば、インストーラーが更新した `AGENTS.md` に後から個人用の指示を書き足した場合が該当する。配置先を変えた場合は、操作時の配置先に戻してから復元する。
+復元対象のファイルが操作の直前とも直後とも異なる場合は、復元を中止する。たとえば、インストーラーが更新した `AGENTS.md` に後から個人用の指示を書き足した場合が該当する。配置先を変えた場合は、操作時の配置先に戻してから復元する。共通手順、Astra Orchestrator の順に同じ指示ファイルを更新し、両方を元に戻すときは、逆の順で復元する。
 
 ## スキルと指示の配置先を確認する
 
@@ -121,11 +125,11 @@ python3 install.py --home "$test_home" --menu
 
 ## Astra Orchestrator と併用する
 
-新規案件では、下表のいずれかのモデルで依頼を直接受けたセッションが親を務める。Astra と Opus は、表に示した既定の推論量以外でも親になれる。親は共通の作業分担ルールに従い、書き手と独立レビューの担当を決める。Astra Orchestrator の「人によるマージ」は、人がマージの可否を最終判断することを指す。Astra の親が別の Astra に実装を任せる場合に限り、[Astra Orchestrator v2.7.0](../astra-sol-orchestrator-installer/README.md) を併用できる。既存の呼び出し名 `astra-sol-orchestrator` は更新のために維持する。旧版を使っている環境では両方を更新してから新規セッションを始める。このインストーラーはもう一方の設定や Paseo のプロファイルを書き換えない。
+新規案件では、下表のいずれかのモデルで依頼を直接受けたセッションが親を務める。Astra と Opus は、表にない推論量でも親になれる。親は共通の作業分担ルールに従い、書き手と独立レビューの担当を決める。Astra Orchestrator の「人によるマージ」は、人がマージの可否を最終判断することを指す。Astra の親が別の Astra に実装を任せる場合に限り、[Astra Orchestrator v2.8.0](../astra-sol-orchestrator-installer/README.md) を併用できる。既存の呼び出し名 `astra-sol-orchestrator` は更新のために維持する。併用時は同じブランチの共通手順、Astra Orchestrator の順に更新してから新規セッションを始める。このインストーラーはもう一方の設定や Paseo のプロファイルを書き換えない。
 
 | 依頼を受けた親 | 通常の実装 | UI の状態管理などが主な難所 | 通常実装後の独立レビュー |
 |---|---|---|---|
-| GPT-6.3 Astra / `ultra` | 別の GPT-6.3 Astra / `xhigh` | Opus 5.6 / `high` | 新規の Opus 5.6 / `high` |
+| GPT-6.3 Astra / `ultra`（既定）または `persistent` | 別の GPT-6.3 Astra / `xhigh` | Opus 5.6 / `high` | 新規の Opus 5.6 / `high` |
 | Opus 5.6 / `high` | 別の GPT-6.3 Astra / `xhigh` | 条件を満たす親自身または別の Opus 5.6 / `high` | 新規の Opus 5.6 / `high` |
 | Gemini 4 Carbon / `high` | 別の GPT-6.3 Astra / `xhigh` | Opus 5.6 / `high` | 新規の Opus 5.6 / `high` |
 
@@ -137,6 +141,8 @@ python3 install.py --home "$test_home" --menu
 
 [委譲例](cross-model-workflow/references/prompting.md)は次の公式資料を参考にした。このリポジトリの分担や推論量は利用環境に合わせた設定である。
 
+- OpenAI の [Models](https://learn.chatgpt.com/docs/models) と [Long-running work](https://learn.chatgpt.com/docs/long-running-work) に、Ultra の並行作業と Persistent の継続動作、デスクトップアプリでの選び方がある。[Codex CLI の変更履歴](https://learn.chatgpt.com/docs/changelog)には、0.178.0 で対応セッションに [`/persistent`](https://github.com/openai/codex/pull/67312) が加わり、0.180.0 で `codex exec` に `--effort` が加わったとある。
+- [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents) と [Codex CLI 0.180.0 の実装](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/session/multi_agents.rs#L98-L132)を参照した。標準の分担設定（v2）では Ultra は自発的に委譲でき、ほかの推論量では明示した指示に従う。共通手順では常時指示とスキルの両方に分担を明記する。
 - [OpenAI の GPT-6.3 ガイド](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra#prompting-best-practices)を参考に、完了条件と裁量の範囲を伝え、根拠に基づく再検討を求める。
 - [Opus 5.6 の活用法](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/)に沿って、目的、合否の判定方法、検証の範囲を伝え、実装方法は任せる。複数の資料を渡すときは食い違いの報告も求める。
 - [Opus 5.6 のプロンプトガイド](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6)に沿って、既存の指示は問題が見つかった箇所だけ調整する。API 向けの文例は Claude Code にそのまま追加せず、見た目の仕上げが重要なときだけ依頼に明記する。
@@ -167,8 +173,10 @@ Git の worktree は、同じリポジトリに属する別の作業ディレク
 ## 設定の反映と実装の委譲を確かめる
 
 1. 新規セッションのスキル一覧で `cross-model-workflow` を探す。メニューの `3` で示した個人用指示ファイルを開き、管理範囲の内容を `short.md` と照合する。
+   - Astra の親で `persistent` を選んだ場合、親の実際の設定を画面や起動記録で確かめる。Paseo では `get_agent_status` の `snapshot.model` が `gpt-6.3-astra`、`snapshot.effectiveThinkingOptionId` が `persistent` かを確認する。
    - Paseo で Opus に委譲したら、委譲先の `get_agent_status` で `snapshot.model` が `claude-opus-5-6`、`snapshot.effectiveThinkingOptionId` が `high` であることを確認する。
    - Paseo で Carbon を親にする場合、モデルが `antigravity/gemini-4-carbon`、推論量が `high` であることを確認する。`Orchestrator (Carbon)` は別のモデルである。
 2. 検証用のリポジトリで、モデルやスキルの名前を出さずに設計を頼む。たとえば「CSV 出力の日時を既存のタイムゾーン設定にそろえる案を設計して。各出力経路とテストを調べて。今回は設計まで」と依頼する。設計を受け取ったら、対象のコードに差分がないことを確かめる。
 3. 同じ親に「その方針で実装して。各出力経路で確認して」と頼む。親に子のセッション ID（Paseo ではエージェント ID）を示してもらい、実際のモデル `gpt-6.3-astra` と推論量 `xhigh` を起動記録で確かめる。子の報告にある変更ファイルを差分と照合し、テスト結果を確認する。
    直前に親が「この方針で実装してよいですか」と聞いた場合は、「はい、お願いします」でも実装を依頼できる。
+4. `persistent` では、実装中に「どこまで確認できた？」と尋ねる。回答後も同じ親が残件を進め、同じ実装を重ねて依頼しないことを確認する。テストと別系列の独立レビューが最終版の SHA を対象にしていることを確かめる。

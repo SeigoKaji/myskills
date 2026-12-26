@@ -1,10 +1,10 @@
-# Astra Orchestrator for Codex v2.7.0
+# Astra Orchestrator for Codex v2.8.0
 
-Windows と WSL のローカル Codex で、親、子の既定値、5つの担当すべてに GPT-6.3 Astra を指定します。v2.6.0 の設定から直接更新できます。呼び出し名 `$astra-sol-orchestrator` と設定記録の名前は、既存環境での更新と復元のために残しています。
+Windows と WSL のローカル Codex で、親、子の既定値、5つの担当すべてに GPT-6.3 Astra を指定します。親の既定は `ultra` です。v2.8.0 では対応する環境で `persistent` も選べます。v2.7.0 以前の設定から直接更新できます。呼び出し名 `$astra-sol-orchestrator` と設定記録の名前は、既存環境での更新と復元のために残しています。
 
-| 担当 | 名前 | モデル | 推論量 |
+| 担当 | 名前 | モデル | 推論量・モード |
 |---|---|---|---|
-| 親 | メインセッション | `gpt-6.3-astra` | `ultra` |
+| 親 | メインセッション | `gpt-6.3-astra` | `ultra`（既定）または `persistent` |
 | 重要な第二意見 | `astra_ultra_specialist` | `gpt-6.3-astra` | `ultra` |
 | 調査・実装・テスト | `astra_xhigh_worker` | `gpt-6.3-astra` | `xhigh` |
 | 読み取り専用の内部検証 | `astra_xhigh_verifier` | `gpt-6.3-astra` | `xhigh` |
@@ -12,13 +12,21 @@ Windows と WSL のローカル Codex で、親、子の既定値、5つの担�
 | 設計・アルゴリズムの判断 | `astra_xhigh_design_specialist` | `gpt-6.3-astra` | `xhigh` |
 | 名前を指定しない子 | `[agents]` の既定値 | `gpt-6.3-astra` | `xhigh` |
 
-## v2.6.0 からの変更
+## 親のモードを選ぶ
 
-- 旧版の `sol_xhigh_*` 4担当をバックアップし、同じ役割の `astra_xhigh_*` に移します。モデルと指示を更新し、推論量と同時実行上限を引き継ぎます。プロジェクト側から旧担当を直接指定している場合は、参照先を上の表と照合してください。
-- [共通の作業分担](../cross-model-workflow-installer/README.md)を使う場合は、先に同じブランチから共通手順を更新し、次にこちらを更新します。親の選択、実装担当、別系列の独立レビューは共通手順で決まります。Astra が親で別の Astra に任せる場合に、このパッケージで Codex 内の担当を選びます。単独でも使えます。
-- [GPT-6.3 向けの公式ガイド](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra#prompting-best-practices)を参考に、完了を判断する証拠、担当が決められる範囲、前提が崩れたときの扱いを明確にしました。
+- **Ultra** は独立した調査や実装を子と並行して進めるときに向きます。このパッケージの既定は `ultra` です。
+- **Persistent** は旧設定の読み込み、修正、保存後の再検証など、複数の工程を同じターンで進めるときに向きます。途中の指示を反映して続けられます。使用中の推論量は固定され、`ultra` と同時には指定できません。利用量が増える場合があるので、目標と完了・停止条件、必要なら時間や資源の上限を伝えてください。
 
-インストール前に試すには、このフォルダーで `python -B -m unittest discover -s tests` を実行します。利用環境に応じて `python3` を使ってください。以下の導入手順は実際の個人設定に反映する場合に使います。
+対応するセッションで次のいずれかを使います。スキルやインストーラーが作業内容に応じてモードを切り替えることはありません。
+
+- **ChatGPT デスクトップアプリ**では、設定の「一般」で Persistent mode を有効にし、Codex のモデル選択で GPT-6.3 Astra と `∞` を選びます。表示が Persistent に変わったことを確認します。
+- **Codex CLI** では、対応する対話セッションで `/persistent` を入力するとオンとオフが切り替わります。操作前に現在の状態を確かめてください。
+
+[公式ガイドと対応状況](docs/SOURCES.md)を参照してください。モードにかかわらず、分担するときは親が担当名と仕事を明示して依頼します。子の設定は変わりません。既に `config.toml` で親に `persistent` を指定している場合は、[設定マージ](#設定マージ)のとおり保持します。
+
+[共通の作業分担](../cross-model-workflow-installer/README.md)を併用する場合は、同じブランチから共通手順、Astra Orchestrator の順で更新します。親と書き手の選択、別系列の独立レビュー、マージは共通手順に従います。Astra の親が別の Astra に任せるときに、このパッケージで担当を選びます。単独でも使えます。
+
+インストール前に試すには、このフォルダーで `python -X utf8 -B -m unittest discover -s tests` を実行します。利用環境に応じて `python3` を使ってください。以下の導入手順は実際の個人設定に反映する場合に使います。
 
 ## パッケージと配置先
 
@@ -62,7 +70,7 @@ APIキーの新設、認証・支払方法の変更、権限拡張も行いま�
 - Windowsネイティブ、または自分のLinuxユーザーで使うWSL。
 - **Python 3.11以上**。標準ライブラリのみを使用し、pip・ネットワーク接続は不要です。
 - Windowsの入口はWindows PowerShell 5.1 / PowerShell 7向け。管理者として起動しないでください。
-- GPT-6.3 Astra Ultra、GPT-6.3 Astra xhigh、カスタムサブエージェントに対応するCodexと利用権限。
+- GPT-6.3 Astra Ultra、GPT-6.3 Astra xhigh、カスタムサブエージェントに対応する Codex と利用権限。Persistent を使う場合は、その環境で選べることも確認してください。
 - 更新中に、別のCodexセッションや別版のインストーラーで同じ設定を編集しないでください。
 
 インストーラーはCodex本体を更新せず、モデルへのAPI呼び出しもしません。
@@ -95,7 +103,7 @@ APIキーの新設、認証・支払方法の変更、権限拡張も行いま�
 `status` の表示例です。
 
 ```text
-Installed package version: 2.7.0
+Installed package version: 2.8.0
 ROLE astra_xhigh_worker: gpt-6.3-astra / xhigh
 ROLE astra_xhigh_verifier: gpt-6.3-astra / xhigh
 ROLE astra_xhigh_implementation_specialist: gpt-6.3-astra / xhigh
@@ -171,7 +179,7 @@ Windowsのホームは通常`%USERPROFILE%`、WSLはLinuxユーザーのホー�
 同じOSログインやホームのACLを他人と共有する運用まで完全隔離するものではありません。
 
 旧版を検出した場合は、全対象の事前検証とバックアップ後に置き換えます。
-v2.6.0 からは従来の4担当を新しい名前に切り替え、`astra_ultra_specialist` は同名で更新します。旧Skill名を使っている場合は状態記録と併せて移行します。
+v2.6.0 からは `sol_xhigh_*` 4担当を `astra_xhigh_*` に切り替え、`astra_ultra_specialist` は同名で更新します。プロジェクトで旧担当を指定している場合は、冒頭の表と照合してください。旧Skill名を使っている場合は状態記録と併せて移行します。
 さらに古い既知のSol 5.6/Terra担当がある場合も、パッケージ所有を確認したものだけ退役します。
 認証ファイル、会話履歴、無関係なSkillや個人エージェント、過去のZIPは削除しません。
 
@@ -189,7 +197,17 @@ default_subagent_reasoning_effort = "xhigh"
 ```
 
 この例を既存ファイルに丸ごと追記しないでください。インストーラーが重複を避けてマージします。
-v2.6.0の標準設定からは `model` と `agents.default_subagent_model` のモデルIDが変わります。上の2つの推論量は従来通りです。同じ構成に対する再実行は無変更です。
+v2.7.0 の標準設定はそのまま使えます。同じ構成での再実行は無変更です。
+
+既存の `config.toml` の最上位に `model_reasoning_effort = "persistent"` があれば、更新時も撤去時もその値を残します。個人プロファイル内だけの指定は最上位に反映しません。
+
+| 導入・更新前の最上位の設定 | 更新と再実行 | 通常の撤去 |
+|---|---|---|
+| `gpt-6.3-astra` と `persistent` | 両方を個人設定として保持。旧版の `ultra` を自分で変更した場合も同じ | 両方を残す |
+| モデル未指定または別のモデルと `persistent` | `model` を `gpt-6.3-astra` に設定。親の設定のうち、このモデルだけを管理 | 追加・変更したモデルがそのままなら削除し、`persistent` を残す |
+| 上記以外 | 上の例どおり親のモデルと `ultra` を設定 | 導入時のままの管理設定を削除 |
+
+撤去後に最上位のモデル指定がなくなる場合は、実際に選ばれるモデルが Persistent に対応するか確かめてください。以前の別モデルに戻す場合は、通常撤去の代わりにモデルを変更した処理の Backup ID で[復元](#アンインストールと復元)します。
 
 既存の個別上限1〜7は原則維持し、8より大きい場合は8にします。
 既知のv1/v2.0.0が設定した旧既定4だけは8へ移します。意図的に4を維持したい場合も含め、
@@ -232,7 +250,7 @@ bash ./install.sh --replace-modified
 ## Codex側での確認
 
 更新後は Codex で**新しい会話**を開始します。既存会話のモデル・読み込み済み指示は変更されません。
-モデルUI、CLIなら`/status`や`/model`で、メインがGPT-6.3 Astra / ultraであることを確認します。
+モデル選択画面や CLI の `/status` で、親が GPT-6.3 Astra であり、意図したモードが有効か確かめます。インストーラーの `status` が確認する範囲はローカルファイルです。
 Skillは引き続き`$astra-sol-orchestrator`で呼び出します。
 
 最初は安全なテスト用リポジトリで、読み取りだけを依頼します。
@@ -240,7 +258,7 @@ Skillは引き続き`$astra-sol-orchestrator`で呼び出します。
 ```text
 $astra-sol-orchestrator
 このリポジトリを変更せずに調査してください。
-GPT-6.3 Astra Ultraを司令塔にし、astra_xhigh_workerを2体使って、
+現在選択した GPT-6.3 Astra の親から astra_xhigh_worker 2体に明示的に依頼し、
 1体に構成、もう1体にテストの実行方法を調べさせてください。
 今回は編集・テスト実行・再委譲は不要です。
 両方の完了を待ち、参照ファイルを確認して結果を統合してください。
@@ -296,11 +314,11 @@ POSIXでは新規配置に本人向け権限を使い、Windowsでは個人プ�
 ## テストと限界
 
 ```powershell
-py -3 -m unittest discover -s tests -v
+py -3 -X utf8 -B -m unittest discover -s tests -v
 ```
 
 ```bash
-python3 -m unittest discover -s tests -v
+python3 -B -m unittest discover -s tests -v
 ```
 
 テストは一時ディレクトリ内のテスト用ホームを使い、実アカウント設定は変更しません。隣に `cross-model-workflow-installer` がある場合は、両方の設定の共存もテストします。
@@ -312,9 +330,9 @@ python3 -m unittest discover -s tests -v
 次の依頼文だけで導入・更新作業を指示できます。実行する対象は今開いているWindowsまたはWSLの本人環境だけです。
 
 ```text
-このフォルダのAstra Orchestrator v2.7.0を、今使っているWindowsまたはWSLの本人ユーザー領域へ導入してください。既存版があれば同梱インストーラーで更新してください。
+このフォルダのAstra Orchestrator v2.8.0を、今使っているWindowsまたはWSLの本人ユーザー領域へ導入してください。既存版があれば同梱インストーラーで更新してください。
 
-完了条件は、statusが成功し、メインとastra_ultra_specialistがgpt-6.3-astra / ultra、Astraの4担当と既定サブエージェントがgpt-6.3-astra / xhighになることです。呼び出し名は $astra-sol-orchestrator、子の上限は8（既存の低い個人上限があればその値）です。
+完了条件は status の成功と、親・子が gpt-6.3-astra を使う設定になることです。親は ultra が既定です。config.toml の最上位に persistent があればその値を残してください。astra_ultra_specialist は ultra、ほかの4担当と既定の子は xhigh です。呼び出し名は $astra-sol-orchestrator、子の上限は8（既存の低い個人上限があればその値）です。
 
 READMEと現在の設定を必要な範囲で確認し、Windowsでは .\install.ps1 -DryRun、WSLでは bash ./install.sh --dry-run を実行してください。予定がこの依頼の範囲なら、そのままDryRunを外して適用し、同じインストーラーのstatusで確認してください。環境や認証方法を変える必要がある場合や、手編集との衝突が見つかった場合は、その時点で理由と対象を報告してください。-ReplaceModifiedは使いません。
 

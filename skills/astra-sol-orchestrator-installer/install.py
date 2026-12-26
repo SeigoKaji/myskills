@@ -28,7 +28,7 @@ if sys.version_info < (3, 11):
     raise SystemExit('Python 3.11 or newer is required. No files were changed.')
 import tomllib
 
-VERSION = '2.7.0'
+VERSION = '2.8.0'
 MAX_PARALLEL = 8
 CAP_KEY = ('agents', 'max_concurrent_threads_per_session')
 NAME = 'astra-sol-orchestrator'  # Stable skill ID, backup path and managed block markers.
@@ -778,6 +778,19 @@ def previous_workflow(text: str) -> bool:
     return False
 
 
+def personal_parent_keys(config: dict, state: dict | None) -> tuple[str, ...]:
+    """Leave a user's Persistent selection outside installer ownership."""
+    if config.get('model_reasoning_effort') != 'persistent':
+        return ()
+    previous = (state or {}).get('settings', {})
+    # A model recorded alone was supplied for an existing Persistent setting.
+    # If both keys were managed (e.g. v2.7 Ultra), the user chose the pair later.
+    supplied_model = previous.get('model') == ASTRA_MODEL and 'model_reasoning_effort' not in previous
+    if config.get('model') == ASTRA_MODEL and not supplied_model:
+        return ('model_reasoning_effort', 'model')
+    return ('model_reasoning_effort',)
+
+
 def plan_install(layout: Layout, replace_modified: bool = False,
                  max_parallel: int | None = None) -> Plan:
     legacy, agents = load_package()
@@ -803,6 +816,13 @@ def plan_install(layout: Layout, replace_modified: bool = False,
             raise SafetyError(f'Manual role registration agents.{name} exists. '
                               'Resolve it before installing standalone agents; nothing changed.')
     updates = dict(BASE_SETTINGS)
+    personal = personal_parent_keys(data, state)
+    for key in personal:
+        del updates[(key,)]
+    if personal:
+        plan.warnings.append(f'Planned configuration: {ASTRA_MODEL} / persistent main. '
+                             'User settings left unmanaged: ' + ', '.join(personal) + '.')
+    effort = 'persistent' if personal else updates[('model_reasoning_effort',)]
     updates[CAP_KEY] = choose_parallel_cap(agent_table, layout, state, legacy, max_parallel, plan)
     if 'max_threads' in agent_table:
         updates[('agents', 'max_threads')] = REMOVE
@@ -829,7 +849,7 @@ def plan_install(layout: Layout, replace_modified: bool = False,
     if data.get('model_provider', 'openai') != 'openai':
         plan.warnings.append('Your non-OpenAI model_provider is preserved; verify that it supports all selected models.')
     plan.text(config_path, updated_config,
-              f'{ASTRA_MODEL} / ultra main; {ASTRA_MODEL} / xhigh children; child cap {updates[CAP_KEY]}; preserve unrelated TOML.')
+              f'{ASTRA_MODEL} / {effort} main; {ASTRA_MODEL} / xhigh children; child cap {updates[CAP_KEY]}; preserve unrelated TOML.')
 
     desired_skill = source_snapshot(ROOT / 'payload' / 'skill' / NAME)
     for path, desired, key in [(layout.old_skill, {'kind': 'absent'}, f'skill/{OLD}'),
@@ -927,15 +947,22 @@ def plan_uninstall(layout: Layout, replace_modified: bool = False) -> Plan:
     except tomllib.TOMLDecodeError as exc:
         raise SafetyError(f'Invalid config.toml: {exc}') from exc
     updates = {}
+    personal = personal_parent_keys(parsed, state)
     for key, installed_value in state.get('settings', {}).items():
         path = tuple(key.split('.'))
         if path not in BASE_SETTINGS:
             raise SafetyError('Unexpected managed setting in installer state.')
+        if key in personal:
+            continue
         current = walk_get(parsed, path, REMOVE)
         if current == installed_value and type(current) is type(installed_value):
             updates[path] = REMOVE
         elif current is not REMOVE:
             plan.warnings.append(f'Preserved later user change to {key}.')
+    if personal:
+        plan.warnings.append('Preserving personal Persistent settings: ' + ', '.join(personal) + '.')
+        if 'model' not in parsed or ('model',) in updates:
+            plan.warnings.append('No top-level model will remain. Check that the effective model supports persistent.')
     result = edit_config(source, updates)
     plan.text(config, result, 'Remove unchanged package defaults; retain later user settings.', remove_empty=True)
     for path in (layout.codex / 'AGENTS.md', layout.codex / 'AGENTS.override.md'):
@@ -1168,7 +1195,12 @@ def status(layout: Layout) -> int:
     config = tomllib.loads(read_text(snapshot(layout.codex / 'config.toml')))
     for key, value in BASE_SETTINGS.items():
         got = walk_get(config, key, REMOVE)
-        okay = (type(got) is int and 0 < got <= MAX_PARALLEL) if key == CAP_KEY else got == value
+        if key == CAP_KEY:
+            okay = type(got) is int and 0 < got <= MAX_PARALLEL
+        elif key == ('model_reasoning_effort',):
+            okay = got in (value, 'persistent')
+        else:
+            okay = got == value
         print(('OK   ' if okay else 'CHECK') + ' ' + '.'.join(key) + ' = ' +
               (repr(got) if got is not REMOVE else '(not set)'))
         if not okay:

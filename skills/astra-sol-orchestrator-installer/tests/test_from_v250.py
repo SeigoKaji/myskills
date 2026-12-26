@@ -1,4 +1,4 @@
-"""Exercise v2.7.0 using the unedited output of a real v2.5.0 installation."""
+"""Exercise v2.8.0 using the unedited output of a real v2.5.0 installation."""
 import contextlib
 import io
 import json
@@ -81,7 +81,7 @@ class ModelUpgradeTests(unittest.TestCase):
     def test_stateless_250_upgrades_using_release_fingerprints(self):
         self.fixture(with_state=False)
         base.quiet_execute(m.plan_install(self.layout))
-        self.assertEqual(json.loads(self.layout.state.read_text(encoding='utf-8'))['version'], '2.7.0')
+        self.assertEqual(json.loads(self.layout.state.read_text(encoding='utf-8'))['version'], '2.8.0')
         self.assertEqual(m.plan_install(self.layout).changes, [])
 
     def test_dry_run_then_apply_then_reapply_is_idempotent(self):
@@ -140,7 +140,7 @@ class ModelUpgradeTests(unittest.TestCase):
         after = io.StringIO()
         with contextlib.redirect_stdout(after):
             self.assertEqual(m.status(self.layout), 0)
-        self.assertIn('Installed package version: 2.7.0', after.getvalue())
+        self.assertIn('Installed package version: 2.8.0', after.getvalue())
         for name in ROLES:
             setting = 'gpt-6.3-astra / ultra' if name == 'astra_ultra_specialist' else 'gpt-6.3-astra / xhigh'
             self.assertIn(f'ROLE {name}: {setting}', after.getvalue())

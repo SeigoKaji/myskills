@@ -34,7 +34,7 @@ class Astra63Tests(unittest.TestCase):
         return out.getvalue()
 
     def assert_astra(self):
-        self.assertEqual(m.VERSION, "2.7.0")
+        self.assertEqual(m.VERSION, "2.8.0")
         cfg = tomllib.loads((self.layout.codex / "config.toml").read_text(encoding="utf-8-sig"))
         self.assertEqual((cfg["model"], cfg["model_reasoning_effort"]), (MODEL, "ultra"))
         self.assertEqual(cfg["agents"]["default_subagent_model"], MODEL)

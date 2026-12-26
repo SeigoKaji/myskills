@@ -1,5 +1,6 @@
 # Reference only: install.py merges these settings; do not append this whole file.
 model = "gpt-6.3-astra"
+# Default for new installs. An existing top-level "persistent" selection is preserved.
 model_reasoning_effort = "ultra"
 
 [agents]

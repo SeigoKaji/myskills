@@ -6,18 +6,28 @@
 
 | 入口 | 親 | 通常の実装 | UI などの例外 | 相談員の候補 |
 |---|---|---|---|---|
-| Codex | GPT-6.3 Astra / `ultra` | 別の GPT-6.3 Astra / `xhigh` | 別の Opus 5.6 / `high` | Opus 5.6 / `high`、Gemini 4 Neon / `high` |
+| Codex | GPT-6.3 Astra / `ultra`（既定）または `persistent` | 別の GPT-6.3 Astra / `xhigh` | 別の Opus 5.6 / `high` | Opus 5.6 / `high`、Gemini 4 Neon / `high` |
 | Claude Code | Opus 5.6 / `high` | 別の GPT-6.3 Astra / `xhigh` | 別の Opus 5.6 / `high` または条件を満たす親自身 | GPT-6.3 Astra / `max`、Gemini 4 Neon / `high` |
 | Antigravity | Gemini 4 Carbon / `high` | 別の GPT-6.3 Astra / `xhigh` | 別の Opus 5.6 / `high` | GPT-6.3 Astra / `max`、Opus 5.6 / `high` |
 
-- 「親」欄の Astra と Opus の推論量は既定値である。どちらもほかの推論量で親を務められる。
+- Opus の親の既定は `high`。Astra と Opus は表にない推論量でも親を務められる。
 - 既存のルールに沿った色や余白の小変更も通常の実装に含める。親が Astra でも別セッションを使う。
 - UI、画面の状態管理、操作体験、複数の層にまたがる仕様の不確実性のいずれかが主な難所なら Opus を選ぶ。例は保存失敗時にフォームの入力を保持して再試行する変更。[親が編集できる条件](../SKILL.md#変更単位と書き手を決める)を守る。
 - 局所的な相談は親と相談員1人、後戻りの難しい判断は親と相談員2人で行う。各相談員には同じ根拠を渡し、読み取り専用で独立に分析させる。既定では Carbon は親だけを、Neon は相談だけを担当する。
 
+## Astra の親を選ぶ
+
+新規案件の依頼を直接受けるセッションで選ぶ。複数の担当で並行して調べるなら `ultra`、途中の指示を取り込みながら検証可能な工程を順に進めるなら、対応環境で `persistent` を明示的に選べる。`persistent` では推論量が固定される。`ultra` などと同時に指定しない。
+
+- **Codex CLI**　モデル一覧に Astra があれば `codex -m gpt-6.3-astra` で開始する。対応する対話セッションで `/persistent` を使うとオンとオフが切り替わる。現在の状態を確かめてから操作する。
+- **ChatGPT デスクトップアプリ**　設定の「一般」で Persistent mode を有効にする。Codex のモデル選択で GPT-6.3 Astra と `∞` を選び、Persistent の表示を確認する。
+- **Paseo**　対象ホストの `list_models` で組み合わせを確認できた場合に、`provider` に `codex/gpt-6.3-astra`、`settings.thinkingOptionId` に `persistent` を指定する。`get_agent_status` の `snapshot.model` と `snapshot.effectiveThinkingOptionId` を照合する。
+
+実際のモデルと推論量を画面や起動記録で確かめる。作業票には指定した値と実際の値を分けて記し、確認元を残す。確認できない値は未確認とする。指定どおり使えないときは、自動で切り替えず、制約と代案を示して変更の承認を得る。既存案件の親は人が引き継ぎを明示した場合だけ交代する。設定を変えるために代理の親を起動しない。
+
 ## Codex 内の分担と独立レビュー
 
-親が Astra で別の Astra に実装を渡す場合は、導入済みの `astra-sol-orchestrator` v2.7.0 の `astra_xhigh_worker` を使う。必要に応じて親が専門担当や `astra_xhigh_verifier` を呼ぶ。旧版しかない場合は、実際に同じモデル・推論量・役割・権限を指定できる別セッションを使う。
+親が Astra で別の Astra に実装を渡す場合は、導入済みの `astra-sol-orchestrator` v2.8.0 の `astra_xhigh_worker` に明示的に依頼する。親が `persistent` でも、通常の書き手が `xhigh` で動いていることを確かめる。必要に応じて親が専門担当や `astra_xhigh_verifier` を呼ぶ。旧版しかない場合は、実際に同じモデル・推論量・役割・権限を指定できる別セッションを使う。
 
 Opus または Carbon が親なら、通常の実装は Codex の Astra に直接任せる。実装を受けた Astra は親を引き継がず、子も起動しない。
 
@@ -69,7 +79,7 @@ Opus 5.6 に委譲するときは、`provider` に `claude/claude-opus-5-6`、`s
 
 今の IDE や実行環境で、指定モデル、推論量、権限、対象リポジトリ、結果の受け取りを確認する。設計判断やレビューを独立して頼む場合は、新規セッションを起動できるかも確かめる。条件がそろうなら、その環境の方法で親から直接依頼する。直接起動の機能がなければ、同じ条件で起動できる連携手段を使う。
 
-たとえば、Opus または Carbon の親が既存の権限でローカルの Codex CLI を使える場合は、`codex exec --help` でその版の引数を確認する。`--model` に確認済みの GPT-6.3 Astra の識別子（Codex では `gpt-6.3-astra`）、`--cd` に指定済みの Git worktree を渡す。通常実装の推論量には `xhigh` を指定する。CLI が `-c` に対応する場合は `model_reasoning_effort="xhigh"` を渡せる。
+たとえば、Opus または Carbon の親が既存の権限でローカルの Codex CLI を使える場合は、`codex exec --help` でその版の引数を確認する。`--model` に確認済みの GPT-6.3 Astra の識別子（Codex では `gpt-6.3-astra`）、`--cd` に指定済みの Git worktree を渡す。通常実装は `--effort xhigh` を使う。`--effort` がなく `-c` に対応する旧版では `-c 'model_reasoning_effort="xhigh"'` を使う。
 
 起動前に、実際に適用されるサンドボックスで担当ファイルを編集できるか確かめる。プロジェクトの書き込み権限をすでに得ており、現在の権限の上限と承認条件を保てる場合は、必要に応じて `--sandbox workspace-write` を指定する。読み取り専用の制限などで担当ファイルに書き込めない場合は、同じ権限条件を満たす別の連携手段か、下の手動引き継ぎを使う。
 

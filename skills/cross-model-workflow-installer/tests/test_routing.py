@@ -125,6 +125,36 @@ class RoutingTests(unittest.TestCase):
                 self.assertIn("他の担当を起動せず", guide)
                 self.assertEqual((skill / "references/profiles.md").read_text(encoding="utf-8"), self.profiles)
 
+    def test_persistent_parent_preserves_routing_and_client_settings(self):
+        config = self.home / ".codex/config.toml"
+        config.parent.mkdir()
+        settings = b'model = "gpt-6.3-astra"\nmodel_reasoning_effort = "ultra"\n'
+        config.write_bytes(settings)
+        self.install("--apply")
+        for client, rules in CLIENTS:
+            with self.subTest(client=client):
+                skill = self.home / client / "skills" / NAME
+                instructions = (self.home / rules).read_text(encoding="utf-8")
+                guide = (skill / "SKILL.md").read_text(encoding="utf-8")
+                prompts = (skill / "references/prompting.md").read_text(encoding="utf-8")
+                for text in (instructions, guide):
+                    self.assertIn("`ultra`", text)
+                    self.assertIn("`persistent`", text)
+                    self.assertRegex(text, r"親は[^。]*明示的に(?:指示|依頼)")
+                    self.assertIn("停止条件", text)
+                self.assertRegex(guide, r"実行中[^。]*応答を確認できない[^。]*同じ依頼を重ねない")
+                self.assertRegex(guide, r"テストに合格[^。]*独立レビュー[^。]*指摘を解消[^。]*完了")
+                self.assertRegex(guide, r"レビュー中[^。]*コミットを追加しない")
+                self.assertRegex(guide, r"新しい SHA[^。]*テスト[^。]*別系列の新規セッション[^。]*独立レビュー")
+                self.assertRegex(prompts, r"親への依頼例（`persistent`）[^\n]*別の Astra / `xhigh`")
+        self.assertNotRegex(self.install("--apply"), "CREATE|UPDATE|DELETE")
+        self.assertEqual(config.read_bytes(), settings)
+
+        personal = b'model = "gpt-6.3-astra"\r\nmodel_reasoning_effort = "persistent"  # personal\r\n'
+        config.write_bytes(personal)
+        self.assertNotRegex(self.install("--apply"), "CREATE|UPDATE|DELETE")
+        self.assertEqual(config.read_bytes(), personal)
+
     def profile_rows(self, heading):
         table = self.profiles.partition(f"| {heading} |")[2].partition("\n\n")[0]
         return [[cell.strip() for cell in row.strip("|").split("|")] for row in table.splitlines()[2:]]
@@ -133,7 +163,7 @@ class RoutingTests(unittest.TestCase):
         astra = "GPT-6.3 Astra / `max`"
         neon = "Gemini 4 Neon / `high`"
         expected = {
-            "Codex": ("GPT-6.3 Astra / `ultra`", [OPUS_HIGH, neon]),
+            "Codex": ("GPT-6.3 Astra / `ultra`（既定）または `persistent`", [OPUS_HIGH, neon]),
             "Claude Code": (OPUS_HIGH, [astra, neon]),
             "Antigravity": ("Gemini 4 Carbon / `high`", [astra, OPUS_HIGH]),
         }
@@ -186,5 +216,6 @@ class RoutingTests(unittest.TestCase):
                                         r"`settings\.thinkingOptionId` に `high`")
         for field in ("provider/model", "settings.thinkingOptionId", "initialPrompt",
                       "workspaceId", "list_profiles", "list_models", "inspect_provider",
-                      "gpt-6.3-astra", 'model_reasoning_effort="xhigh"'):
+                      "codex/gpt-6.3-astra", "snapshot.effectiveThinkingOptionId", "/persistent",
+                      "gpt-6.3-astra", "--effort xhigh", 'model_reasoning_effort="xhigh"'):
             self.assertIn(field, self.profiles)
