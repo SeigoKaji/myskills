@@ -19,7 +19,7 @@
 
 新規案件の依頼を直接受けるセッションで選ぶ。複数の担当で並行して調べるなら `ultra`、途中の指示を取り込みながら検証可能な工程を順に進めるなら、対応環境で `persistent` を明示的に選べる。`persistent` では推論量が固定される。`ultra` などと同時に指定しない。
 
-- **Codex CLI**　モデル一覧に Astra があれば `codex -m gpt-6.3-astra` で開始する。対応する対話セッションで `/persistent` を使うとオンとオフが切り替わる。現在の状態を確かめてから操作する。
+- **Codex CLI**　モデル一覧に Astra があれば `codex -m gpt-6.3-astra` で開始する。対応する対話セッションでは、現在の状態を確かめてから `/persistent` でオンとオフを切り替える。`/goal` を単独で実行し、次のメッセージで依頼を送る方法でも Persistent を有効にできる。
 - **ChatGPT デスクトップアプリ**　設定の「一般」で Persistent mode を有効にする。Codex のモデル選択で GPT-6.3 Astra と `∞` を選び、Persistent の表示を確認する。
 - **Paseo**　対象ホストの `list_models` で組み合わせを確認できた場合に、`provider` に `codex/gpt-6.3-astra`、`settings.thinkingOptionId` に `persistent` を指定する。`get_agent_status` の `snapshot.model` と `snapshot.effectiveThinkingOptionId` を照合する。
 

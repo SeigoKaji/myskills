@@ -86,6 +86,15 @@ class PersistentParentTests(unittest.TestCase):
         self.select_persistent()
         before = self.active_snapshot()
         upgrade = self.install_persistent()
+        # Check what a v2.7.0 user actually loads, including the always-on instructions.
+        skill = (self.layout.skill / 'SKILL.md').read_text(encoding='utf-8')
+        guidance = (self.layout.codex / 'AGENTS.md').read_text(encoding='utf-8')
+        for text in (guidance, skill):
+            self.assertIn('persistent', text)
+            self.assertIn('astra_xhigh_worker', text)
+            self.assertRegex(text, r'着手時[^。]*独立した作業')
+            self.assertIn('並行作業を依頼', text)
+        self.assertIn('独立レビューは省かない', skill)
         removal = apply(m.plan_uninstall(self.layout))
         self.assertEqual(tomllib.loads(self.config.read_text(encoding='utf-8')), PAIR)
         apply(m.plan_restore(self.layout, removal))

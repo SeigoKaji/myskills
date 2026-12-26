@@ -141,7 +141,7 @@ python3 install.py --home "$test_home" --menu
 
 [委譲例](cross-model-workflow/references/prompting.md)は次の公式資料を参考にした。このリポジトリの分担や推論量は利用環境に合わせた設定である。
 
-- OpenAI の [Models](https://learn.chatgpt.com/docs/models) と [Long-running work](https://learn.chatgpt.com/docs/long-running-work) に、Ultra の並行作業と Persistent の継続動作、デスクトップアプリでの選び方がある。[Codex CLI の変更履歴](https://learn.chatgpt.com/docs/changelog)には、0.178.0 で対応セッションに [`/persistent`](https://github.com/openai/codex/pull/67312) が加わり、0.180.0 で `codex exec` に `--effort` が加わったとある。
+- OpenAI の [Models](https://learn.chatgpt.com/docs/models) と [Long-running work](https://learn.chatgpt.com/docs/long-running-work) に、Ultra の並行作業と Persistent の継続動作、デスクトップアプリでの選び方がある。[Codex CLI 0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0) の対応セッションでは、[`/persistent`](https://github.com/openai/codex/pull/67312) でモードを切り替え、[`/goal`](https://github.com/openai/codex/pull/67314) でも有効にできる。[0.180.0 の変更履歴](https://learn.chatgpt.com/docs/changelog)には、`codex exec` に `--effort` が加わったとある。
 - [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents) と [Codex CLI 0.180.0 の実装](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/session/multi_agents.rs#L98-L132)を参照した。標準の分担設定（v2）では Ultra は自発的に委譲でき、ほかの推論量では明示した指示に従う。共通手順では常時指示とスキルの両方に分担を明記する。
 - [OpenAI の GPT-6.3 ガイド](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra#prompting-best-practices)を参考に、完了条件と裁量の範囲を伝え、根拠に基づく再検討を求める。
 - [Opus 5.6 の活用法](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/)に沿って、目的、合否の判定方法、検証の範囲を伝え、実装方法は任せる。複数の資料を渡すときは食い違いの報告も求める。
