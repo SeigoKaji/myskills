@@ -151,7 +151,7 @@ python3 install.py --home "$test_home" --menu
 - [Claude Code のベストプラクティス](https://code.claude.com/docs/en/best-practices)に沿って、実行したテストのコマンドと結果や、実際の画面での確認結果を求める。レビューでは差分とテストを仕様に照らす。
 - [Gemini 4 Neon の開発者ガイド](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-4-neon?hl=ja)と[エージェントの指示設計](https://ai.google.dev/gemini-api/docs/prompting-strategies#agentic-workflows)を参考に、計画の前提と見直し条件を求める。
 - [Paseo の MCP 仕様](https://paseo.sh/docs/mcp)と、[v0.22.0](https://github.com/getpaseo/paseo/tree/v0.22.0)、[v0.23.0](https://github.com/getpaseo/paseo/tree/v0.23.0)、[v0.23.2](https://github.com/getpaseo/paseo/tree/v0.23.2)、[v0.23.3](https://github.com/getpaseo/paseo/tree/v0.23.3) の各タグを調べた。[通知の購読](https://github.com/getpaseo/paseo/pull/13335)は v0.22.0 で導入済みである。委譲手順は v0.23.3 の [ツール定義](https://github.com/getpaseo/paseo/blob/v0.23.3/packages/server/src/server/agent/tools/paseo-tools.ts)、[モードの選択](https://github.com/getpaseo/paseo/blob/v0.23.3/packages/server/src/server/agent/create-agent-mode.ts)、[別ホストでの起動](https://github.com/getpaseo/paseo/blob/v0.23.3/packages/server/src/server/agent/host-operations/index.ts)、[状態の生成](https://github.com/getpaseo/paseo/blob/v0.23.3/packages/server/src/server/agent/agent-projections.ts)に合わせた。
-- 実機では Paseo v0.23.3 の同一ホストで、委譲、購読、`queue` による追加依頼を確認した。通知で途切れた長文も履歴から回収できた。旧版、別ホスト、複数アカウント、障害時の復旧は実機未確認である。
+- 実機では Windows の同一ホストで Paseo v0.23.3 を使い、委譲、購読、`queue` による追加依頼を確認した。通知で途切れた長文も履歴から回収できた。Codex の読み取り専用設定は起動記録まで確認した。書き込みが拒否されるかは試していない。旧版、別ホスト、複数アカウント、障害時の復旧は実機未確認である。
 
 ## 利用例
 

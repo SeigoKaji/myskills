@@ -224,6 +224,8 @@ class RoutingTests(unittest.TestCase):
         self.assert_same_sentence(start, "同一ホスト", "同じ", "継承")
         self.assert_same_sentence(start, "異な", "狭め", "`settings.modeId`", "明示")
         self.assertRegex(start, r"モード[がの]ない[^。]*省略")
+        self.assert_same_sentence(start, "Codex", "`settings.features.sandbox_mode`", "`read-only`")
+        self.assert_same_sentence(start, "`turn_context`", "`sandbox_policy.type`", "`read-only`")
         self.assertIn("`snapshot.currentModeId`", start)
         self.assert_same_sentence(start, "`snapshot.model`", "設定値")
         self.assert_same_sentence(start, "`snapshot.effectiveThinkingOptionId`",
@@ -235,6 +237,8 @@ class RoutingTests(unittest.TestCase):
         send = self.paseo_steps("既存の担当に追加で依頼する")
         self.assertIn('`activeTurnBehavior: "queue"`', send)
         self.assertRegex(send, r'`deliveryStatus: "queued"`[^。]*完了[^。]*ない')
+        self.assert_same_sentence(send, "`guidance`", "`held`", "本文", "重ねず", "許可範囲内", "新規指示", "再開")
+        self.assert_same_sentence(send, "中止", "不明", "再開しない")
         collect = self.paseo_steps("結果を回収する")
         self.assert_same_sentence(collect, "`snapshot.status`", "`idle`", "`nextTurnPending`",
                                   "`activeTurn`", "`pendingPermissions`")
