@@ -1,6 +1,8 @@
 # cross-model-workflow
 
-**1.4.0 では、Astra の親に [`persistent` を選べる](cross-model-workflow/references/profiles.md#astra-の親を選ぶ)。** 並行調査や分担には既定の `ultra` が向く。`persistent` は長い作業を工程ごとに検証しながら進めるときに向く。対応環境でセッションごとに選ぶと、途中の指示を反映して同じターンで作業を続けられる。トークンの消費量が増える場合がある。
+**1.4.1 で [Paseo v0.23.3 の委譲と結果回収](cross-model-workflow/references/profiles.md#paseo-で委譲する場合)の手順を更新した。** 委譲先のアカウントと権限を起動前に確かめ、追加依頼の完了は今回の応答と実行状態で判断する。担当の選び方やモデルの既定値は変わらない。
+
+**1.4.0 から、Astra の親に [`persistent` を選べる](cross-model-workflow/references/profiles.md#astra-の親を選ぶ)。** 並行調査や分担には既定の `ultra` が向く。`persistent` は長い作業を工程ごとに検証しながら進めるときに向く。対応環境でセッションごとに選ぶと、途中の指示を反映して同じターンで作業を続けられる。トークンの消費量が増える場合がある。
 
 このインストーラーはモデルや推論量の起動設定を変更しない。既存案件は作業票の親が続ける。どの設定でも、親は書き手とレビュアーを明示的に指定し、許可された段階と範囲を守る。
 
@@ -148,7 +150,8 @@ python3 install.py --home "$test_home" --menu
 - [Opus 5.6 のプロンプトガイド](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6)に沿って、既存の指示は問題が見つかった箇所だけ調整する。API 向けの文例は Claude Code にそのまま追加せず、見た目の仕上げが重要なときだけ依頼に明記する。
 - [Claude Code のベストプラクティス](https://code.claude.com/docs/en/best-practices)に沿って、実行したテストのコマンドと結果や、実際の画面での確認結果を求める。レビューでは差分とテストを仕様に照らす。
 - [Gemini 4 Neon の開発者ガイド](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-4-neon?hl=ja)と[エージェントの指示設計](https://ai.google.dev/gemini-api/docs/prompting-strategies#agentic-workflows)を参考に、計画の前提と見直し条件を求める。
-- [Paseo の MCP 仕様](https://paseo.sh/docs/mcp)で起動時のモデル、推論量、ワークスペースを確認できる。通知の購読と結果の確認手順は [PR #13335](https://github.com/getpaseo/paseo/pull/13335) と [v0.22.0 の実装](https://github.com/getpaseo/paseo/blob/v0.22.0/packages/server/src/server/agent/tools/paseo-tools.ts)に基づく。
+- [Paseo の MCP 仕様](https://paseo.sh/docs/mcp)と、[v0.22.0](https://github.com/getpaseo/paseo/tree/v0.22.0)、[v0.23.0](https://github.com/getpaseo/paseo/tree/v0.23.0)、[v0.23.2](https://github.com/getpaseo/paseo/tree/v0.23.2)、[v0.23.3](https://github.com/getpaseo/paseo/tree/v0.23.3) の各タグを調べた。[通知の購読](https://github.com/getpaseo/paseo/pull/13335)は v0.22.0 で導入済みである。委譲手順は v0.23.3 の [ツール定義](https://github.com/getpaseo/paseo/blob/v0.23.3/packages/server/src/server/agent/tools/paseo-tools.ts)、[モードの選択](https://github.com/getpaseo/paseo/blob/v0.23.3/packages/server/src/server/agent/create-agent-mode.ts)、[別ホストでの起動](https://github.com/getpaseo/paseo/blob/v0.23.3/packages/server/src/server/agent/host-operations/index.ts)、[状態の生成](https://github.com/getpaseo/paseo/blob/v0.23.3/packages/server/src/server/agent/agent-projections.ts)に合わせた。
+- 実機では Paseo v0.23.3 の同一ホストで、委譲、購読、`queue` による追加依頼を確認した。通知で途切れた長文も履歴から回収できた。旧版、別ホスト、複数アカウント、障害時の復旧は実機未確認である。
 
 ## 利用例
 
@@ -173,10 +176,10 @@ Git の worktree は、同じリポジトリに属する別の作業ディレク
 ## 設定の反映と実装の委譲を確かめる
 
 1. 新規セッションのスキル一覧で `cross-model-workflow` を探す。メニューの `3` で示した個人用指示ファイルを開き、管理範囲の内容を `short.md` と照合する。
-   - Astra の親で `persistent` を選んだ場合、親の実際の設定を画面や起動記録で確かめる。Paseo では `get_agent_status` の `snapshot.model` が `gpt-6.3-astra`、`snapshot.effectiveThinkingOptionId` が `persistent` かを確認する。
-   - Paseo で Opus に委譲したら、委譲先の `get_agent_status` で `snapshot.model` が `claude-opus-5-6`、`snapshot.effectiveThinkingOptionId` が `high` であることを確認する。
-   - Paseo で Carbon を親にする場合、モデルが `antigravity/gemini-4-carbon`、推論量が `high` であることを確認する。`Orchestrator (Carbon)` は別のモデルである。
+   - Paseo では `get_agent_status` の `snapshot.model` と `snapshot.effectiveThinkingOptionId` を指定値と照合する。Astra の親で Persistent を選んだ場合は `gpt-6.3-astra` と `persistent`、Opus の委譲先では `claude-opus-5-6` と `high` になっているかを確かめる。
+   - Paseo で Carbon を親にする場合の起動例は `provider` が `antigravity/gemini-4-carbon`、推論量が `high` である。起動後は `snapshot.provider` を利用先のプロバイダー ID と照合し、`snapshot.model` が `gemini-4-carbon`、`snapshot.effectiveThinkingOptionId` が `high` かを確かめる。`Orchestrator (Carbon)` は別のモデルである。
+   - Paseo の表示には設定値も含まれる。実際のモデルと推論量は、対象セッションの実行記録（Codex の `turn_context`、Claude の応答履歴など）で別に確かめる。確認できない項目は未確認と記し、指定と食い違う場合は作業を止める。
 2. 検証用のリポジトリで、モデルやスキルの名前を出さずに設計を頼む。たとえば「CSV 出力の日時を既存のタイムゾーン設定にそろえる案を設計して。各出力経路とテストを調べて。今回は設計まで」と依頼する。設計を受け取ったら、対象のコードに差分がないことを確かめる。
-3. 同じ親に「その方針で実装して。各出力経路で確認して」と頼む。親に子のセッション ID（Paseo ではエージェント ID）を示してもらい、実際のモデル `gpt-6.3-astra` と推論量 `xhigh` を起動記録で確かめる。子の報告にある変更ファイルを差分と照合し、テスト結果を確認する。
+3. 同じ親に「その方針で実装して。各出力経路で確認して」と頼む。親に子のセッション ID（Paseo ではエージェント ID）を示してもらい、実際のモデル `gpt-6.3-astra` と推論量 `xhigh` を実行記録で確かめる。子の報告にある変更ファイルを差分と照合し、テスト結果を確認する。
    直前に親が「この方針で実装してよいですか」と聞いた場合は、「はい、お願いします」でも実装を依頼できる。
 4. `persistent` では、実装中に「どこまで確認できた？」と尋ねる。回答後も同じ親が残件を進め、同じ実装を重ねて依頼しないことを確認する。テストと別系列の独立レビューが最終版の SHA を対象にしていることを確かめる。

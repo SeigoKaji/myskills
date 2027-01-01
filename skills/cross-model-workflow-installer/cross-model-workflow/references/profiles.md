@@ -21,13 +21,15 @@
 
 - **Codex CLI**　モデル一覧に Astra があれば `codex -m gpt-6.3-astra` で開始する。対応する対話セッションでは、現在の状態を確かめてから `/persistent` でオンとオフを切り替える。`/goal` を単独で実行し、次のメッセージで依頼を送る方法でも Persistent を有効にできる。
 - **ChatGPT デスクトップアプリ**　設定の「一般」で Persistent mode を有効にする。Codex のモデル選択で GPT-6.3 Astra と `∞` を選び、Persistent の表示を確認する。
-- **Paseo**　対象ホストの `list_models` で組み合わせを確認できた場合に、`provider` に `codex/gpt-6.3-astra`、`settings.thinkingOptionId` に `persistent` を指定する。`get_agent_status` の `snapshot.model` と `snapshot.effectiveThinkingOptionId` を照合する。
+- **Paseo**　起動先の `list_models` で組み合わせを確認できた場合に、`provider` に `codex/gpt-6.3-astra`、`settings.thinkingOptionId` に `persistent` を指定する。[Paseo での確認手順](#paseo-で委譲する場合)に従い、設定値と実行記録を区別する。
 
-実際のモデルと推論量を画面や起動記録で確かめる。作業票には指定した値と実際の値を分けて記し、確認元を残す。確認できない値は未確認とする。指定どおり使えないときは、自動で切り替えず、制約と代案を示して変更の承認を得る。既存案件の親は人が引き継ぎを明示した場合だけ交代する。設定を変えるために代理の親を起動しない。
+実際のモデルと推論量は、実行時の値を示す画面や実行記録で確かめる。作業票には指定した値と実際の値を分けて記し、確認元を残す。確認できない値は未確認とする。指定どおり使えないときは、自動で切り替えず、制約と代案を示して変更の承認を得る。既存案件の親は人が引き継ぎを明示した場合だけ交代する。設定を変えるために代理の親を起動しない。
 
 ## Codex 内の分担と独立レビュー
 
 親が Astra で別の Astra に実装を渡す場合は、導入済みの `astra-sol-orchestrator` v2.8.0 の `astra_xhigh_worker` に明示的に依頼する。親が `persistent` でも、通常の書き手が `xhigh` で動いていることを確かめる。必要に応じて親が専門担当や `astra_xhigh_verifier` を呼ぶ。旧版しかない場合は、実際に同じモデル・推論量・役割・権限を指定できる別セッションを使う。
+
+Codex 標準の委譲機能を使うときは、対象の worktree と担当ファイルを明示し、Codex 側で結果を回収する。次節の手順は Paseo で委譲した担当だけに適用する。
 
 Opus または Carbon が親なら、通常の実装は Codex の Astra に直接任せる。実装を受けた Astra は親を引き継がず、子も起動しない。
 
@@ -42,34 +44,41 @@ Opus または Carbon が親なら、通常の実装は Codex の Astra に直�
 
 ## Paseo で委譲する場合
 
-以下の手順は Paseo v0.22.0 を対象とする。旧版での動作は未確認である。起動や送信に失敗した場合や、結果を待つ依頼で `subscribed: false` が返った場合は、引数を変えて自動再送せず、対象の状態と履歴を確認する。
+Paseo v0.23.3 で親エージェントから委譲する手順を示す。起動前に、利用中の版のツール定義、対象ホスト、作業先を確かめる。
 
 ### 新しい担当を起動する
 
-新しい案件を Carbon から始めるときは、親の `provider` に `antigravity/gemini-4-carbon`、`settings.thinkingOptionId` に `high` を指定する。`Orchestrator (Carbon)`（`gemini-pro-orchestrator`）は別のモデルである。
+1. `list_profiles` の注記と利用枠を読み、条件を満たすプロファイルを選ぶ。一覧が空か、適切な候補がなければ、`list_providers` で利用できるプロバイダーの ID を調べる。同じ系列でもアカウントごとに ID を区別し、無断で切り替えない。モデルの自動選択や別のオーケストレーターを経由して書き手が変わる設定は使わない。
+2. `list_models` でモデルと推論量、`inspect_provider` でモードと機能を確かめる。ここまでの照会は自ホストが対象で、`list_models` は呼び出し元の作業ディレクトリ（`cwd`）を使う。別ホストに委譲する場合は先方の環境で確認し、起動時に `serverId` と先方の `workspaceId` を必ず指定する。
+3. `create_agent` には `title`（60文字以内）、`provider`（`provider/model`）、委譲票を入れた `initialPrompt` が必要である。推論量は `settings.thinkingOptionId` に指定する。書き手には専用 worktree の `workspaceId` と担当ファイルを明示する。
+   - 新しい案件を Carbon から始めるときは、親の `provider` に `antigravity/gemini-4-carbon`、`settings.thinkingOptionId` に `high` を指定する。`Orchestrator (Carbon)`（`gemini-pro-orchestrator`）は別のモデルである。
+   - Opus 5.6 に委譲するときは、`provider` に `claude/claude-opus-5-6`、`settings.thinkingOptionId` に `high` を指定する。いずれもプロバイダーの ID は利用先に合わせる。
+4. 同一ホストで親子のプロバイダー ID が同じなら、通常は親のモードを継承できる。委譲先にモードがあり、ID が異なるか権限を狭める場合は、`settings.modeId` に委譲先のモードを明示する。モードがないと確認できた場合は省略する。未確認のまま「なし」と扱わない。
+   - 同一ホストの標準実装では、ID が異なり、委譲先にモードがある場合、有人実行での省略はエラーになる。親が無人実行（`unattended`）で先方も対応していると、先方の無人モードが選ばれることがある。別ホストで ID が異なる場合、省略時の動作は先方の設定による。
+   - 権限を広げず、役割に必要な最小限に絞る。相談員とレビュアーには読み取り専用の権限を設定する。委譲票にも読み取り専用と明記し、所見を最終応答で返して終了するよう伝える。`plan` などの名前だけでは書き込み禁止を保証できない。必要な制限を満たせない経路は使わない。
+5. 作業票の親からエージェントのスコープで `create_agent` を呼ぶ。結果を待つ場合は既定の `detached: false` と `subscribe: true` で親子関係を保ち、通知を購読する。返答を待たない場合は `subscribe: false` を指定する。通知を止めるために親子関係を切る `detached: true` は使わない。
+6. 起動応答の `subscribed` を確認する。子の `get_agent_status` で作業先、`snapshot.provider`、`snapshot.currentModeId` を指定と照合する。`snapshot.labels` の `paseo.parent-agent-id` と `paseo.parent-server-id` は作業票の親と照合する。親や実効権限が未確認または不一致なら作業を止め、条件がそろったと確認してから続ける。
 
-Opus 5.6 に委譲するときは、`provider` に `claude/claude-opus-5-6`、`settings.thinkingOptionId` に `high` を指定する。
-
-1. 対象ホストとワークスペースを確かめる。`list_profiles` の注記と利用枠を読み、必要なモデル、推論量、権限を満たすプロファイルを選ぶ。古い設定が残る場合は `list_models` と `inspect_provider` で実行できる組み合わせを調べる。モデルの自動選択や別のオーケストレーターを経由して書き手が変わる設定は使わない。
-2. 現在のツール定義を確認する。`create_agent` の `provider` に `provider/model`、`settings.thinkingOptionId` に確認した推論量の ID を渡す。使える設定だけを付ける。プロファイルの注記は選択用で、個別の委譲票は `initialPrompt` に入れる。相談員とレビュアーには読み取り専用の権限を設定し、所見を最終応答で返して終了するよう委譲票に明記する。書き手には専用 worktree の `workspaceId` と担当ファイルを明示する。
-3. 作業票に記した親のセッションから、エージェントのスコープで `create_agent` を呼ぶ。結果を待つ場合は既定の `detached: false` と `subscribe: true` で親子関係を保ち、通知を購読する。連絡や相談で返答を待たない場合は `subscribe: false` を指定する。通知を止めるために親子関係を切る `detached: true` は使わない。
-4. 起動応答の `subscribed` で購読状態を確認する。子の `get_agent_status` が返す `snapshot.labels["paseo.parent-agent-id"]` を作業票の親の ID と照合する。ホストをまたぐ場合は親のホストも照合する。
-5. ホスト、作業先、エージェント ID、実際のモデルと推論量、確認元を作業票に記録する。起動要求と確認済みの値を区別する。確認できない値は未確認と記し、食い違った設定で作業を続けない。
+`snapshot.model` は設定値である。`snapshot.effectiveThinkingOptionId` は `runtimeInfo.thinkingOptionId` の項目がなければ設定値を使う。Codex などでは `runtimeInfo` も設定に由来することがある。作業票にはホスト、作業先、エージェント ID とともに、モデルと推論量の指定値、実行記録で確認した値、確認元を分けて残す。実行記録で確認できない値は未確認とし、食い違った設定で作業を続けない。
 
 ### 既存の担当に追加で依頼する
 
 1. 結果を待つ場合だけ、送信前に親が `list_agent_subscriptions({})` を呼ぶ。`serverId`（省略時は自ホスト）と `agentId` の組で対象を照合する。既存の購読を再利用し、未購読の場合だけ送信前に `subscribe_agent` で購読する。購読を追加したときは、親の ID と購読先の組を作業票に記録する。連絡や相談で返答を待たない場合は購読を変えない。
-2. 同じ担当に `send_agent_prompt` で依頼する。この操作は購読を変更しないため、購読用の引数は渡さない。受付の応答で `subscribed` を確認する。
+2. 同じ担当に `send_agent_prompt` で依頼する。購読は変わらないため、購読用の引数は渡さない。進行中の作業と分けたい依頼は `activeTurnBehavior: "queue"` で送る。ターンが終わるまで既定の `steer` で追送しない。先にキューに入れた分も実行中のターンに入り、相手が読む前にターンが止まると、両方とも失われることがある。`/compact` と後続の依頼は別々に送り、結果も別に確かめる。
+3. 受付の応答で `subscribed` を確認し、`messageId` があれば今回の依頼と一緒に記録する。`deliveryStatus: "queued"` は受付を示すだけで、着手や完了を意味しない。v0.23.3 では同時に `status: "idle"` が返ることも実機で確認した。
 
 ### 結果を回収する
 
-結果が必要で購読を確認できた場合は通知を待つ。購読を確認できない場合は通知を待たず、状態と履歴から結果を回収する。入力待ちやエラーが発生したとき、作業中にセッションが閉じたときにも通知が届く。依頼の受付や通知だけで完了と判断しない。
+- **通知を待つ条件**　結果が必要で購読を確認できた場合は通知を待つ。購読を確認できない場合は通知を待たず、状態と履歴から結果を回収する。入力待ち、エラー、作業中のセッション終了でも通知が届く。子が親に直接報告した後は完了通知が省かれることがある。
+- **完了の確認**　`get_agent_status` の `snapshot.status` が `idle` でも、同じ `snapshot` の `nextTurnPending`、`activeTurn`、`pendingPermissions` に開始待ち、実行中のターン、承認待ちがあれば完了とみなさない。`snapshot.waitingOn` が 0 より大きい場合も同様である。`localWaitingOn` はそのうち自ホスト分だけを示す。`waitingOn` の欠落を 0 とみなさず、`backgroundWork` は補足に使う。
+- **今回の成果**　`get_agent_activity` で今回の依頼以降の履歴を調べ、最終応答と成果物を受け入れ条件と照合する。通知で長文が途切れた場合も履歴から回収する。前回の応答や `idle` だけで判断しない。
+- **失敗や再開時**　初回の送信に失敗すると、子が残って購読だけが解除されることがある。起動・送信に失敗した場合や、結果を待つ依頼で `subscribed: false` が返った場合は、必要に応じて `list_agents` で対象を特定し、状態・履歴・購読を確認する。再起動後や通知が途絶えた場合も、通知を待ち続けず、同じ手順で調べる。実行中や送達が不明な依頼を再送しない。原因を解消できない場合は残件と再開条件を報告する。ユーザーの中止や訂正があれば、影響する作業を停止・更新し、変更前の結果をそのまま採用しない。
 
-`get_agent_status` で状態と承認待ちを調べる。`idle` でも `snapshot.waitingOn` が 0 より大きい間は完了とみなさない。`get_agent_activity` で直近の操作を確認し、最終応答や成果物を受け入れ条件と照合する。実行中は依頼を再送しない。進展が止まり、原因を解消できない場合は残件と再開条件を報告する。ユーザーの中止や訂正があれば、影響する作業を停止・更新し、変更前の結果をそのまま採用しない。
+購読は結果の受領後も続く。`list_agent_subscriptions` の `boundToParent` が `true` の購読や他の用途での購読は残す。`false` でも、今回のために親自身が追加したと作業票で確認できた一時的な購読だけを、不要になった時点で `unsubscribe_agent` で解除する。
 
-購読は結果の受領後も続く。今回の追加依頼のために親自身が追加した一時的な購読だけを、不要になった時点で `unsubscribe_agent` で解除する。親子関係に伴う購読や他の用途での購読は残す。
+### 権限の要求や異常に対処する
 
-読み取り専用の担当から実装の許可を求められた場合、親に応答権限があれば、対象のエージェントと要求を照合してから `respond_to_permission` で拒否する。中断の要否を指定できる場合、通常は `behavior: "deny"` と `interrupt: false` を使い、`message` で「実装せず、未提出の所見があれば最終応答で返してください。提出済みならそのまま終了してください」と伝える。拒否後に機械的に `cancel_agent` を呼ばない。
+`respond_to_permission` で親が応答できるのは自ホストの子孫に限る。`cancel_agent` も別ホストを指定できない。読み取り専用の担当が実装の許可を求め、親に応答権限があれば、対象の `agentId` と要求の `requestId` を照合して拒否する。通常は `response` に `behavior: "deny"` と `interrupt: false` を指定し、同じ `response` の `message` で「実装せず、未提出の所見があれば最終応答で返してください。提出済みならそのまま終了してください」と伝える。拒否後に機械的に `cancel_agent` を呼ばない。
 
 同じ承認要求が続いても、拒否と依頼の再送を繰り返さず、回数だけで中断しない。履歴と状態から通常の応答に戻れないと確認したら、親は対象の処理、受領した所見、未完の範囲を照合する。そのうえで、親の権限の範囲で該当の処理だけを停止してよい。停止した場合は誰がなぜ止めたかを記録し、作業の完否とセッションの終了状態を分けて報告する。停止する権限がなければ、権限を広げず、現在の状態と残件、再開条件を報告する。
 

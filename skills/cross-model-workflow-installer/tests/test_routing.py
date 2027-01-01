@@ -212,6 +212,45 @@ class RoutingTests(unittest.TestCase):
         self.assertRegex(self.profiles, r"(?s)`list_agent_subscriptions\(\{\}\)`.*`serverId`.*`agentId`"
                                         r".*未購読[^。]*`subscribe_agent`.*`send_agent_prompt`.*`subscribed`")
 
+    def paseo_steps(self, heading):
+        return self.profiles.partition(f"### {heading}\n")[2].partition("\n##")[0]
+
+    def assert_same_sentence(self, steps, *terms):
+        self.assertTrue(any(all(term in sentence for term in terms)
+                            for sentence in steps.split("。")), terms)
+
+    def test_paseo_mode_selection_and_execution_evidence(self):
+        start = self.paseo_steps("新しい担当を起動する")
+        self.assert_same_sentence(start, "同一ホスト", "同じ", "継承")
+        self.assert_same_sentence(start, "異な", "狭め", "`settings.modeId`", "明示")
+        self.assertRegex(start, r"モード[がの]ない[^。]*省略")
+        self.assertIn("`snapshot.currentModeId`", start)
+        self.assert_same_sentence(start, "`snapshot.model`", "設定値")
+        self.assert_same_sentence(start, "`snapshot.effectiveThinkingOptionId`",
+                                  "`runtimeInfo.thinkingOptionId`", "設定")
+        self.assert_same_sentence(start, "`runtimeInfo`", "設定")
+        self.assert_same_sentence(start, "実行記録", "未確認")
+
+    def test_paseo_queued_prompt_requires_its_own_result(self):
+        send = self.paseo_steps("既存の担当に追加で依頼する")
+        self.assertIn('`activeTurnBehavior: "queue"`', send)
+        self.assertRegex(send, r'`deliveryStatus: "queued"`[^。]*完了[^。]*ない')
+        collect = self.paseo_steps("結果を回収する")
+        self.assert_same_sentence(collect, "`snapshot.status`", "`idle`", "`nextTurnPending`",
+                                  "`activeTurn`", "`pendingPermissions`")
+        self.assertRegex(collect, r"`idle`[^。]*完了[^。]*ない")
+        self.assert_same_sentence(collect, "`snapshot.waitingOn`", "0")
+        self.assert_same_sentence(collect, "`localWaitingOn`", "自ホスト")
+        self.assert_same_sentence(collect, "今回の依頼", "最終応答")
+
+    def test_paseo_keeps_parent_subscription_and_denies_write_requests(self):
+        collect = self.paseo_steps("結果を回収する")
+        self.assert_same_sentence(collect, "`boundToParent`", "`true`", "残す")
+        self.assert_same_sentence(collect, "一時", "だけ", "`unsubscribe_agent`")
+        permissions = self.paseo_steps("権限の要求や異常に対処する")
+        self.assert_same_sentence(permissions, "`agentId`", "`requestId`", "拒否")
+        self.assert_same_sentence(permissions, "`response`", '`behavior: "deny"`', "`interrupt: false`")
+
     def test_paseo_and_direct_cli_agree_on_target(self):
         self.assertRegex(self.profiles, r"`provider`[^。\n]*`claude/claude-opus-5-6`"
                                         r"[^。\n]*`settings\.thinkingOptionId`[^。\n]*`high`")

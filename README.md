@@ -14,7 +14,7 @@
 
 **Codex、Claude Code、Antigravity の作業分担**は `skills/cross-model-workflow-installer/` で管理する。Windows では `install.cmd` をダブルクリックし、WSL では `python3 install.py` を実行する。起動時に3つのツールの導入状態が分かる。メニューの `1` で導入・[更新](skills/cross-model-workflow-installer/README.md#既存の共有チェックアウトから更新する)、`2` でアンインストール、`3` で詳細の確認、`4` で復元を選べる。
 
-共通手順 1.4.0 で [Astra を親にする](skills/cross-model-workflow-installer/cross-model-workflow/references/profiles.md#astra-の親を選ぶ)場合、並行調査には既定の `ultra` が向く。複数の工程を検証しながら進める場合は、対応環境で `persistent` を選べる。
+共通手順 1.4.1 では、[Paseo v0.23.3 での委譲と結果回収](skills/cross-model-workflow-installer/cross-model-workflow/references/profiles.md#paseo-で委譲する場合)の手順を更新した。[Astra を親にする](skills/cross-model-workflow-installer/cross-model-workflow/references/profiles.md#astra-の親を選ぶ)場合、並行調査には既定の `ultra` が向く。複数の工程を検証しながら進める場合は、対応環境で `persistent` を選べる。
 
 Astra Orchestrator も使う場合は、同じブランチから[共通の作業分担](skills/cross-model-workflow-installer/README.md)、[Codex の担当設定](skills/astra-sol-orchestrator-installer/README.md)の順に更新する。両方の更新後に新しいセッションを開く。テストのみなら各インストーラーのフォルダーで `python -X utf8 -B -m unittest discover -s tests` を実行する。両方の動作確認には Python 3.11 以上を使う。
 
