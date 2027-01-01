@@ -113,6 +113,16 @@ def inspect_files(path, admin):
                         "Git 管理外のファイルあり")
 
 
+def check_history(path, ref):
+    # Both HEAD and the branch have reflogs. Remote-tracking refs can disappear
+    # during the push itself or the next fetch, so they are not durable copies.
+    history = read(path, "reflog", "show", "--format=%H", ref).splitlines()
+    for start in range(0, len(history), 80):
+        require(not read(path, "rev-list", "--max-count=1", *history[start:start + 80],
+                         "--not", "--branches", "--tags"),
+                "操作履歴にローカル枝やタグから参照できないコミットあり")
+
+
 def check_tree(root, rows, tree):
     path = real_dir(tree)
     require(key(path) != key(root) and not root.is_relative_to(path),
@@ -147,11 +157,8 @@ def check_tree(root, rows, tree):
             "ブランチまたは先端が変化")
     require(not re.match(r"^(main|master|trunk|develop|development|production|prod|release|stable)(/|$)",
                          ref[11:], re.I), "常設ブランチ候補")
-    # Removing a linked checkout also removes its private HEAD reflog.
-    history = read(path, "reflog", "show", "--format=%H", "HEAD").splitlines()
-    for start in range(0, len(history), 80):
-        require(not read(root, "rev-list", "--max-count=1", *history[start:start + 80],
-                         "--not", "--all"), "HEAD の操作履歴に参照のないコミットあり")
+    check_history(path, "HEAD")
+    check_history(root, ref)
     inspect_files(path, admin)
     return {"repo": str(root), "tree": str(path), "common": str(common), "admin": str(admin),
             "ref": ref, "head": row["HEAD"]}
@@ -211,6 +218,7 @@ def inspect_ref(repo, ref):
     require(ref.startswith("refs/heads/"), "ローカル枝の完全名が必要")
     read(root, "check-ref-format", ref)
     require(not any(row.get("branch") == ref for row in rows), "別の worktree で使用中")
+    check_history(root, ref)
     result = {"repo": str(root), "ref": ref,
               "head": read(root, "show-ref", "--verify", "--hash", ref)}
     remote_info(root, result)

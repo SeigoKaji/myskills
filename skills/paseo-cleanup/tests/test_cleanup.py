@@ -119,6 +119,20 @@ class LocalGit(TestCase):
         with self.assertRaisesRegex(audit.Hold, "操作履歴"):
             audit.inspect_tree(self.repo, self.tree)
 
+    def test_stale_tracking_ref_cannot_protect_an_old_tip(self):
+        self.advance(self.tree)
+        git(self.tree, "push", "origin", "feat/test")
+        old = git(self.tree, "rev-parse", "HEAD")
+        git(self.tree, "switch", "--detach", "main")
+        git(self.repo, "update-ref", self.ref, self.head, old)
+        git(self.tree, "switch", "feat/test")
+        git(self.remote, "update-ref", "-d", self.ref, old)
+        self.assertEqual(git(self.repo, "rev-parse", "origin/feat/test"), old)
+        with self.assertRaisesRegex(audit.Hold, "操作履歴"):
+            self.inspect()
+        with self.assertRaisesRegex(audit.Hold, "操作履歴"):
+            audit.check_history(self.repo, self.ref)
+
     def test_squash_does_not_prove_ancestry(self):
         self.advance(self.tree)
         git(self.repo, "merge", "--squash", "feat/test")
