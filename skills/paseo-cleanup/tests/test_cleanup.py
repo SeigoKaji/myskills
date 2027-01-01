@@ -97,6 +97,45 @@ class LocalGit(TestCase):
                 self.inspect()
             git(self.tree, "update-index", "--no-" + flag, "f")
 
+    def test_nonstandard_fetch_must_not_remove_another_local_ref(self):
+        git(self.repo, "branch", "keep", "main")
+        git(self.repo, "config", "--replace-all", "remote.origin.fetch",
+            "+refs/heads/feat/test:refs/heads/keep")
+        with self.assertRaisesRegex(audit.Hold, "標準設定"):
+            self.inspect()
+        self.assertEqual(git(self.repo, "rev-parse", "refs/heads/keep"), self.head)
+
+    def test_ignore_created_after_initial_check(self):
+        self.assertTrue(self.inspect()["ancestor"])
+        item = self.tree / ".env"
+        item.write_text("keep", encoding="utf-8")
+        with self.assertRaises(audit.Hold):
+            self.inspect()
+        self.assertTrue(item.exists())
+
+    def test_amended_head_only_in_reflog(self):
+        self.advance(self.tree)
+        git(self.tree, "commit", "--amend", "-m", "amended")
+        with self.assertRaisesRegex(audit.Hold, "操作履歴"):
+            audit.inspect_tree(self.repo, self.tree)
+
+    def test_squash_does_not_prove_ancestry(self):
+        self.advance(self.tree)
+        git(self.repo, "merge", "--squash", "feat/test")
+        git(self.repo, "commit", "-m", "squashed")
+        git(self.repo, "push", "origin", "main", "feat/test")
+        self.assertFalse(self.inspect()["ancestor"])
+
+    def test_in_progress(self):
+        admin = Path(git(self.tree, "rev-parse", "--absolute-git-dir"))
+        (admin / "BISECT_START").write_text("feat/test", encoding="utf-8")
+        with self.assertRaisesRegex(audit.Hold, "進行中"):
+            self.inspect()
+
+    def test_ref_still_checked_out(self):
+        with self.assertRaisesRegex(audit.Hold, "使用中"):
+            audit.inspect_ref(self.repo, self.ref)
+
     def test_locked(self):
         git(self.repo, "worktree", "lock", self.tree)
         with self.assertRaises(audit.Hold):
@@ -148,12 +187,21 @@ class LocalGit(TestCase):
             self.inspect()
 
     def test_runbook_in_disposable_clone(self):
-        self.assertTrue(self.inspect()["ancestor"])
+        self.advance(self.tree)
+        self.head = git(self.tree, "rev-parse", "HEAD")
+        git(self.repo, "merge", "--ff-only", "feat/test")
+        git(self.repo, "push", "origin", "main", "feat/test")
+        before = self.inspect()
+        self.assertTrue(before["ancestor"])
         self.assertEqual(self.tree.parent, self.repo.parent)
         git(self.repo, "worktree", "remove", "--", self.tree)
         self.assertFalse(self.tree.exists())
         self.assertEqual(audit.inventory(self.repo)["worktrees"], [])
+        after = audit.inspect_ref(self.repo, self.ref)
+        for field in ("repo", "head", "ref", "origin_id", "base", "base_head", "remote_head"):
+            self.assertEqual(before[field], after[field])
         self.assertEqual(self.delete_remote(), 0)
+        self.assertIsNone(audit.inspect_ref(self.repo, self.ref)["remote_head"])
         self.assertEqual(git(self.repo, "ls-remote", "--exit-code", "--heads", "origin",
                              self.ref, ok=False), 2)
         git(self.repo, "branch", "-d", "--", "feat/test")
@@ -193,6 +241,13 @@ class PaseoInventory(TestCase):
         self.assertFalse(self.row()["hold"])
         self.spaces[-1]["cwd"] = str(Path(self.tree) / "nested")
         self.assertTrue(self.row()["hold"])
+
+    def test_unknown_path_blocks_inventory(self):
+        self.agents[0]["cwd"] = "~/tree"
+        with mock.patch.dict(os.environ, {"PASEO_HOST": ""}), mock.patch.object(
+                paseo_scan, "call", side_effect=[{"serverId": "host"}, [], self.spaces, self.agents]):
+            with self.assertRaisesRegex(audit.Hold, "照合不能"):
+                paseo_scan.scan("paseo", None)
 
     def test_listing_failure_is_not_empty(self):
         with self.assertRaises(audit.Hold):

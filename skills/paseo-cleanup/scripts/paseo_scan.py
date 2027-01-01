@@ -66,6 +66,9 @@ def scan(exe, repo):
                   "workspaceId", "cwd", "isolation", "background", "status")
     agents = rows(call(exe, "agent", "ls", "--global", "--background"),
                   "workspaceId", "cwd", "status", "waitingOn")
+    for records, field in ((projects, "path"), (spaces, "cwd"), (agents, "cwd")):
+        require(all(isinstance(r[field], str) and os.path.isabs(r[field])
+                    for r in records), "一覧に照合不能のパスあり")
     report = {"serverId": daemon["serverId"], "version": daemon.get("daemonVersion"),
               "review": "一次照合のみ。削除の可否は未判定"}
     if repo:

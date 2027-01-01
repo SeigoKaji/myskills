@@ -1,5 +1,6 @@
 """Read Git state for paseo-cleanup. Deliberately has no write mode."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -146,6 +147,11 @@ def check_tree(root, rows, tree):
             "ブランチまたは先端が変化")
     require(not re.match(r"^(main|master|trunk|develop|development|production|prod|release|stable)(/|$)",
                          ref[11:], re.I), "常設ブランチ候補")
+    # Removing a linked checkout also removes its private HEAD reflog.
+    history = read(path, "reflog", "show", "--format=%H", "HEAD").splitlines()
+    for start in range(0, len(history), 80):
+        require(not read(root, "rev-list", "--max-count=1", *history[start:start + 80],
+                         "--not", "--all"), "HEAD の操作履歴に参照のないコミットあり")
     inspect_files(path, admin)
     return {"repo": str(root), "tree": str(path), "common": str(common), "admin": str(admin),
             "ref": ref, "head": row["HEAD"]}
@@ -153,14 +159,20 @@ def check_tree(root, rows, tree):
 
 def remote_info(root, result):
     ref = result["ref"]
+    require(not git(root, "symbolic-ref", "-q", ref, allowed=(0, 1))[1],
+            "作業ブランチがシンボリック参照")
+    require(not git(root, "symbolic-ref", "-q", "refs/remotes/origin/" + ref[11:],
+                    allowed=(0, 1))[1], "追跡ブランチがシンボリック参照")
     fetch = read(root, "remote", "get-url", "--all", "origin").splitlines()
     push = read(root, "remote", "get-url", "--push", "--all", "origin").splitlines()
     require(len(fetch) == 1 and fetch == push, "origin の取得先と送信先が一意に一致しない")
     # Never include raw URLs (which may contain credentials) in an audit report.
-    import hashlib
     result["origin_id"] = hashlib.sha256(fetch[0].encode()).hexdigest()
     mirror, val = git(root, "config", "--bool", "--get", "remote.origin.mirror", allowed=(0, 1))
     require(mirror == 1 or val == "false", "ミラー設定あり")
+    mapping = read(root, "config", "--get-all", "remote.origin.fetch")
+    require(mapping in ("+refs/heads/*:refs/remotes/origin/*",
+                        "refs/heads/*:refs/remotes/origin/*"), "origin の追跡先が標準設定と異なる")
     upstream = read(root, "for-each-ref", "--format=%(upstream)", ref)
     require(upstream in ("", "refs/remotes/origin/" + ref[11:]), "追跡先が異なる")
     data = read(root, "ls-remote", "--symref", "origin", "HEAD", ref)
@@ -193,6 +205,19 @@ def inspect_tree(repo, tree, online=False):
     return result
 
 
+def inspect_ref(repo, ref):
+    """Repeat the remote checks from the primary checkout after tree disposal."""
+    root, rows = primary(repo)
+    require(ref.startswith("refs/heads/"), "ローカル枝の完全名が必要")
+    read(root, "check-ref-format", ref)
+    require(not any(row.get("branch") == ref for row in rows), "別の worktree で使用中")
+    result = {"repo": str(root), "ref": ref,
+              "head": read(root, "show-ref", "--verify", "--hash", ref)}
+    remote_info(root, result)
+    result["review"] = "承認済みの元の検査結果と再照合が必要"
+    return result
+
+
 def inventory(repo):
     root, rows = primary(repo)
     return {"repo": str(root), "worktrees": rows[1:]}
@@ -203,11 +228,19 @@ def main():
     parser.add_argument("--repo", required=True, help="absolute path of primary checkout")
     parser.add_argument("--tree", help="absolute path of one linked worktree")
     parser.add_argument("--online", action="store_true", help="read origin HEAD and target via ls-remote")
+    parser.add_argument("--ref", help="recheck full branch ref after removal, requires --online")
     args = parser.parse_args()
-    if args.online and not args.tree:
-        parser.error("--online needs --tree")
+    if args.ref and (not args.online or args.tree):
+        parser.error("--ref needs --online without --tree")
+    if args.online and not (args.tree or args.ref):
+        parser.error("--online needs --tree or --ref")
     try:
-        report = inspect_tree(args.repo, args.tree, args.online) if args.tree else inventory(args.repo)
+        if args.ref:
+            report = inspect_ref(args.repo, args.ref)
+        elif args.tree:
+            report = inspect_tree(args.repo, args.tree, args.online)
+        else:
+            report = inventory(args.repo)
     except (OSError, UnicodeError, subprocess.TimeoutExpired, Hold) as exc:
         reason = str(exc) if isinstance(exc, Hold) else type(exc).__name__
         print(json.dumps({"hold": reason}, ensure_ascii=False))
